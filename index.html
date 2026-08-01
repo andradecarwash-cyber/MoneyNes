@@ -169,7 +169,7 @@ var state = {
   chartYear: new Date().getFullYear(),
   editingBudget: false,
   form: { type: 'gasto', method: 'efectivo', category: CATEGORIAS_GASTO[0], date: todayISO(), amount: '', desc: '' },
-  debtForm: { type: 'deuda', name: '', amount: '', day: '', notes: '' }
+  debtForm: { type: 'deuda', name: '', amount: '', balance: '', day: '', notes: '' }
 };
 var animState = {};
 
@@ -232,19 +232,27 @@ function confirmEditBudget() {
 function setDebtType(t) { state.debtForm.type = t; render(); }
 function setDebtName(v) { state.debtForm.name = v; }
 function setDebtAmount(v) { state.debtForm.amount = v; }
+function setDebtBalance(v) { state.debtForm.balance = v; }
 function setDebtDay(v) { state.debtForm.day = v; }
 function setDebtNotes(v) { state.debtForm.notes = v; }
+function addMonths(date, n) {
+  var d = new Date(date.getTime());
+  d.setMonth(d.getMonth() + n);
+  return d;
+}
 function submitDebt() {
   var amt = parseFloat(state.debtForm.amount);
   var name = (state.debtForm.name || '').trim();
   if (!name || !(amt > 0)) { flashError('debtNameBox'); return; }
+  var balance = parseFloat(state.debtForm.balance);
   state.debts.push({
     id: uid(), name: name, amount: amt, type: state.debtForm.type || 'deuda',
+    balance: (state.debtForm.type === 'deuda' && balance > 0) ? balance : null,
     day: state.debtForm.day ? parseInt(state.debtForm.day, 10) : null,
     notes: (state.debtForm.notes || '').trim()
   });
   persistAll();
-  state.debtForm = { type: state.debtForm.type, name: '', amount: '', day: '', notes: '' };
+  state.debtForm = { type: state.debtForm.type, name: '', amount: '', balance: '', day: '', notes: '' };
   render();
 }
 function deleteDebt(id) {
@@ -301,7 +309,9 @@ function renderAgregar() {
   var f = state.form;
   var categories = f.type === 'gasto' ? CATEGORIAS_GASTO : CATEGORIAS_INGRESO;
   var isIngreso = f.type === 'ingreso';
-  var recent = state.transactions.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 8);
+  var now = new Date();
+  var curYear = now.getFullYear(), curMonth = now.getMonth() + 1;
+  var recent = state.transactions.filter(function (t) { var ym = getYM(t.date); return ym.year === curYear && ym.month === curMonth; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
 
   var html = '<div class="space-y">';
   html += '<div class="grid-2">';
@@ -334,8 +344,8 @@ function renderAgregar() {
 
   html += '<button class="btn btn-block" onclick="submitTransaction()" style="background:' + (isIngreso ? INCOME : EXPENSE) + ';color:#0B1F1C;">Agregar ' + (isIngreso ? 'ingreso' : 'gasto') + '</button>';
 
-  html += '<div class="card"><div class="label" style="margin-bottom:4px;">Movimientos recientes</div>';
-  html += recent.length === 0 ? emptyState('receipt', 'Aún no has registrado ningún gasto o ingreso.') : recent.map(txRowHTML).join('');
+  html += '<div class="card"><div class="label" style="margin-bottom:4px;">Movimientos de este mes</div>';
+  html += recent.length === 0 ? emptyState('receipt', 'Aún no has registrado nada este mes.') : recent.map(txRowHTML).join('');
   html += '</div></div>';
   return html;
 }
@@ -479,7 +489,13 @@ function debtListHTML(title, items, accent) {
     items.forEach(function (d) {
       html += '<div class="tx-row"><div style="flex:1;min-width:0;">';
       html += '<p class="truncate" style="margin:0;font-size:14px;">' + escapeHtml(d.name) + '</p>';
-      html += '<p class="muted" style="margin:2px 0 0;font-size:11px;">' + (d.day ? ('Día ' + d.day) : 'Sin fecha fija') + (d.notes ? (' · ' + escapeHtml(d.notes)) : '') + '</p></div>';
+      html += '<p class="muted" style="margin:2px 0 0;font-size:11px;">' + (d.day ? ('Día ' + d.day) : 'Sin fecha fija') + (d.notes ? (' · ' + escapeHtml(d.notes)) : '') + '</p>';
+      if (d.type === 'deuda' && d.balance > 0 && d.amount > 0) {
+        var meses = Math.ceil(d.balance / d.amount);
+        var payoff = addMonths(new Date(), meses);
+        html += '<p class="mono" style="margin:4px 0 0;font-size:11px;color:' + GOLD + ';">Saldo ' + fmtMoney(d.balance) + ' · faltan ' + meses + ' cuota' + (meses === 1 ? '' : 's') + ' (~' + MESES[payoff.getMonth()].slice(0, 3) + ' ' + payoff.getFullYear() + ')</p>';
+      }
+      html += '</div>';
       html += '<span class="mono" style="font-size:14px;color:' + accent + ';">' + fmtMoney(d.amount) + '</span>';
       html += '<button onclick="deleteDebt(\'' + d.id + '\')" style="background:none;border:none;color:#5E8478;cursor:pointer;padding:4px;">' + icon('trash', 15) + '</button></div>';
     });
@@ -492,27 +508,34 @@ function renderDeudas() {
   var df = state.debtForm;
   var deudas = state.debts.filter(function (d) { return d.type === 'deuda'; });
   var fijos = state.debts.filter(function (d) { return d.type === 'fijo'; });
-  var totalDeudas = sumBy(deudas), totalFijos = sumBy(fijos);
+  var variables = state.debts.filter(function (d) { return d.type === 'variable'; });
+  var totalDeudas = sumBy(deudas), totalFijos = sumBy(fijos), totalVariables = sumBy(variables);
+  var VARIABLE_COLOR = '#B98CF0';
 
   var html = '<div class="space-y">';
   html += '<div class="card" style="text-align:center;">';
   html += '<p class="muted" style="font-size:11px;text-transform:uppercase;margin:0 0 4px;">Total mensual comprometido</p>';
-  html += '<p class="mono" style="font-size:22px;margin:0;color:' + EXPENSE + ';">' + fmtMoney(totalDeudas + totalFijos) + '</p>';
-  html += '<p class="muted" style="font-size:11px;margin-top:4px;">' + fmtMoney(totalDeudas) + ' en deudas · ' + fmtMoney(totalFijos) + ' en gastos fijos</p></div>';
+  html += '<p class="mono" style="font-size:22px;margin:0;color:' + EXPENSE + ';">' + fmtMoney(totalDeudas + totalFijos + totalVariables) + '</p>';
+  html += '<p class="muted" style="font-size:11px;margin-top:4px;">' + fmtMoney(totalDeudas) + ' en deudas · ' + fmtMoney(totalFijos) + ' en fijos · ' + fmtMoney(totalVariables) + ' en variables</p></div>';
 
-  html += '<div class="card" id="debtNameBox"><div class="label" style="margin-bottom:10px;">Agregar deuda o gasto fijo</div>';
+  html += '<div class="card" id="debtNameBox"><div class="label" style="margin-bottom:10px;">Agregar deuda, gasto fijo o variable</div>';
+  html += '<div class="grid-3" style="margin-bottom:10px;gap:6px;">';
+  html += '<button class="type-btn" style="padding:10px 4px;font-size:12px;' + (df.type === 'deuda' ? ('background:' + GOLD + '26;border-color:' + GOLD + ';color:' + GOLD + ';') : '') + '" onclick="setDebtType(\'deuda\')">Deuda</button>';
+  html += '<button class="type-btn" style="padding:10px 4px;font-size:12px;' + (df.type === 'fijo' ? 'background:#5EB1F726;border-color:#5EB1F7;color:#5EB1F7;' : '') + '" onclick="setDebtType(\'fijo\')">Gasto fijo</button>';
+  html += '<button class="type-btn" style="padding:10px 4px;font-size:12px;' + (df.type === 'variable' ? 'background:' + VARIABLE_COLOR + '26;border-color:' + VARIABLE_COLOR + ';color:' + VARIABLE_COLOR + ';' : '') + '" onclick="setDebtType(\'variable\')">Variable</button></div>';
+  html += '<div style="margin-bottom:10px;"><input type="text" placeholder="Nombre (ej. Banco Integral, Internet, Gasolina)" value="' + escapeHtml(df.name) + '" oninput="setDebtName(this.value)"></div>';
   html += '<div class="grid-2" style="margin-bottom:10px;">';
-  html += '<button class="type-btn" style="' + (df.type === 'deuda' ? ('background:' + GOLD + '26;border-color:' + GOLD + ';color:' + GOLD + ';') : '') + '" onclick="setDebtType(\'deuda\')">Deuda</button>';
-  html += '<button class="type-btn" style="' + (df.type === 'fijo' ? 'background:#5EB1F726;border-color:#5EB1F7;color:#5EB1F7;' : '') + '" onclick="setDebtType(\'fijo\')">Gasto fijo</button></div>';
-  html += '<div style="margin-bottom:10px;"><input type="text" placeholder="Nombre (ej. Banco Integral, Internet)" value="' + escapeHtml(df.name) + '" oninput="setDebtName(this.value)"></div>';
-  html += '<div class="grid-2" style="margin-bottom:10px;">';
-  html += '<input type="number" inputmode="decimal" placeholder="Monto mensual" value="' + escapeHtml(df.amount) + '" oninput="setDebtAmount(this.value)">';
+  html += '<input type="number" inputmode="decimal" placeholder="' + (df.type === 'deuda' ? 'Cuota mensual' : (df.type === 'variable' ? 'Monto aprox.' : 'Monto mensual')) + '" value="' + escapeHtml(df.amount) + '" oninput="setDebtAmount(this.value)">';
   html += '<input type="number" min="1" max="31" placeholder="Día de pago (opc.)" value="' + escapeHtml(df.day) + '" oninput="setDebtDay(this.value)"></div>';
+  if (df.type === 'deuda') {
+    html += '<div style="margin-bottom:10px;"><input type="number" inputmode="decimal" placeholder="Saldo pendiente total (opc.)" value="' + escapeHtml(df.balance) + '" oninput="setDebtBalance(this.value)"></div>';
+  }
   html += '<div style="margin-bottom:12px;"><input type="text" placeholder="Notas (opcional)" value="' + escapeHtml(df.notes) + '" oninput="setDebtNotes(this.value)"></div>';
   html += '<button class="btn btn-block" style="background:' + GOLD + ';color:#20140A;" onclick="submitDebt()">Agregar</button></div>';
 
   html += debtListHTML('Deudas', deudas, GOLD);
   html += debtListHTML('Gastos fijos', fijos, '#5EB1F7');
+  html += debtListHTML('Gastos variables', variables, VARIABLE_COLOR);
   html += '</div>';
   return html;
 }
