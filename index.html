@@ -113,6 +113,7 @@ function persistAll() {
   saveLS('miquincena_transactions', state.transactions);
   saveLS('miquincena_budgets', state.budgets);
   saveLS('miquincena_debts', state.debts);
+  saveLS('miquincena_income_goals', state.incomeGoals);
 }
 
 /* ================= Helpers ================= */
@@ -164,11 +165,13 @@ var state = {
   tab: 'agregar',
   transactions: loadLS('miquincena_transactions', []),
   budgets: loadLS('miquincena_budgets', {}),
+  incomeGoals: loadLS('miquincena_income_goals', {}),
   debts: loadLS('miquincena_debts', []),
   resYear: new Date().getFullYear(),
   resMonth: new Date().getMonth() + 1,
   chartYear: new Date().getFullYear(),
   editingBudget: false,
+  editingIncomeGoal: false,
   form: { type: 'gasto', method: 'efectivo', category: CATEGORIAS_GASTO[0], date: todayISO(), amount: '', desc: '' },
   debtForm: { type: 'deuda', name: '', amount: '', balance: '', day: '', notes: '' }
 };
@@ -227,6 +230,24 @@ function confirmEditBudget() {
   var val = input ? (parseFloat(input.value) || 0) : 0;
   state.budgets[monthKey(state.resYear, state.resMonth)] = val;
   state.editingBudget = false;
+  persistAll(); render();
+}
+
+function startEditIncomeGoal() {
+  state.editingIncomeGoal = true; render();
+  var input = document.getElementById('incomeGoalDraftInput');
+  if (input) { input.focus(); input.select(); }
+}
+function cancelEditIncomeGoal() { state.editingIncomeGoal = false; render(); }
+function confirmEditIncomeGoal() {
+  var input = document.getElementById('incomeGoalDraftInput');
+  var val = input ? (parseFloat(input.value) || 0) : 0;
+  state.incomeGoals[monthKey(state.resYear, state.resMonth)] = val;
+  state.editingIncomeGoal = false;
+  persistAll(); render();
+}
+function useIncomeSuggestion(val) {
+  state.incomeGoals[monthKey(state.resYear, state.resMonth)] = val;
   persistAll(); render();
 }
 
@@ -380,6 +401,11 @@ function renderResumen() {
   var halfIdeal = ideal / 2;
   var porMetodo = METODOS.map(function (m) { return { m: m, total: sumBy(monthTx.filter(function (t) { return t.type === 'gasto' && t.method === m.id; })) }; });
 
+  var incomeGoal = state.incomeGoals[key] || 0;
+  var incomeRestante = incomeGoal - ingresos;
+  var totalDeudasFijos = sumBy(state.debts.filter(function (d) { return d.type === 'deuda' || d.type === 'fijo'; }));
+  var incomeSuggestion = totalDeudasFijos + ideal;
+
   var html = '<div class="space-y">';
   html += '<div class="between"><button class="icon-btn" onclick="goMonth(-1)">' + icon('chevLeft', 18) + '</button>';
   html += '<h2 class="font-display" style="margin:0;font-size:16px;">' + MESES[month - 1] + ' ' + year + '</h2>';
@@ -406,6 +432,32 @@ function renderResumen() {
   html += '</div><div style="margin-top:12px;">' + progressBarHTML(ideal > 0 ? gastos / ideal : 0) + '</div>';
   if (ideal > 0 && gastos > ideal) html += '<p style="margin-top:8px;font-size:12px;color:#FF9B9B;display:flex;align-items:center;gap:5px;">' + icon('alert', 13) + ' Te pasaste del presupuesto ideal.</p>';
   if (ideal === 0) html += '<p class="muted" style="margin-top:8px;font-size:12px;">Toca el lápiz para fijar tu presupuesto ideal del mes.</p>';
+  html += '</div>';
+
+  html += '<div class="card">';
+  html += '<div class="between"><span class="label">Meta de ingresos</span>';
+  if (state.editingIncomeGoal) {
+    html += '<div class="row" style="gap:4px;"><span class="mono muted" style="font-size:13px;">$</span>';
+    html += '<input id="incomeGoalDraftInput" type="number" value="' + (incomeGoal || '') + '" style="width:80px;background:var(--card2);border:1px solid ' + GOLD + ';border-radius:6px;padding:3px 6px;font-size:13px;">';
+    html += '<button onclick="confirmEditIncomeGoal()" style="background:none;border:none;color:' + INCOME + ';cursor:pointer;padding:4px;">' + icon('check', 16) + '</button>';
+    html += '<button onclick="cancelEditIncomeGoal()" style="background:none;border:none;color:' + EXPENSE + ';cursor:pointer;padding:4px;">' + icon('x', 16) + '</button></div>';
+  } else {
+    html += '<button onclick="startEditIncomeGoal()" style="background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:6px;color:' + GOLD + ';font-size:16px;" class="mono">' + fmtMoney(incomeGoal) + ' <span class="muted" style="font-size:12px;">' + icon('pencil', 12) + '</span></button>';
+  }
+  html += '</div>';
+  if (incomeGoal > 0) {
+    html += '<div style="margin-top:10px;">' + progressBarHTML(ingresos / incomeGoal) + '</div>';
+    if (incomeRestante > 0) {
+      html += '<p class="muted" style="font-size:12px;margin-top:8px;">Te faltan ' + fmtMoney(incomeRestante) + ' para llegar a tu meta este mes.</p>';
+    } else {
+      html += '<p style="font-size:12px;margin-top:8px;color:' + INCOME + ';">Meta alcanzada, llevas ' + fmtMoney(Math.abs(incomeRestante)) + ' de más.</p>';
+    }
+  } else {
+    html += '<p class="muted" style="font-size:12px;margin-top:6px;">Aún no has puesto una meta.</p>';
+  }
+  if (incomeSuggestion > 0 && incomeGoal !== incomeSuggestion) {
+    html += '<p class="muted" style="font-size:11px;margin-top:10px;">Sugerencia según tus deudas, fijos y presupuesto: <span class="mono" style="color:' + GOLD + ';">' + fmtMoney(incomeSuggestion) + '</span> <button onclick="useIncomeSuggestion(' + incomeSuggestion + ')" style="background:none;border:none;color:' + GOLD + ';text-decoration:underline;cursor:pointer;font-size:11px;padding:0;margin-left:2px;">usar</button></p>';
+  }
   html += '</div>';
 
   html += '<div class="grid-2">';
@@ -580,7 +632,7 @@ function renderDeudas() {
 /* ================= Header + master render ================= */
 function headerHTML() {
   var html = '<header class="header"><div class="header-inner">';
-  html += '<span class="logo-badge">' + icon('receipt', 18) + '</span>';
+  html += '<span class="logo-badge" style="font-weight:700;font-size:19px;">M</span>';
   html += '<div><p class="app-title">MoneyNes</p><p class="app-sub">Control de gastos e ingresos</p></div></div></header>';
   return html;
 }
