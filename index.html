@@ -26,15 +26,16 @@
   button, input, select { font-family: inherit; }
   .mono { font-variant-numeric: tabular-nums; font-family: "Courier New", Courier, monospace; }
   .font-display { font-weight: 700; }
-  .page-wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 64px; }
+  .page-wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 100px; }
   .header { position: sticky; top: 0; z-index: 20; background: rgba(11,31,28,.97); border-bottom: 1px solid #16352E; }
-  .header-inner { max-width: 640px; margin: 0 auto; padding: 16px 16px 12px; display: flex; align-items: center; gap: 10px; }
+  .header-inner { max-width: 640px; margin: 0 auto; padding: 16px 16px 14px; display: flex; align-items: center; gap: 10px; }
   .logo-badge { width: 36px; height: 36px; border-radius: 10px; background: rgba(245,166,35,.15); color: var(--gold); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .app-title { font-weight: 600; font-size: 17px; line-height: 1.25; margin: 0; }
   .app-sub { font-size: 12px; color: var(--muted); line-height: 1.25; margin: 0; }
-  .nav { max-width: 640px; margin: 0 auto; padding: 0 8px; display: flex; gap: 4px; }
-  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px 10px 0 0; font-size: 11px; font-weight: 500; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted2); cursor: pointer; }
-  .nav-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+  .bottom-nav-wrap { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: rgba(11,31,28,.97); backdrop-filter: blur(6px); border-top: 1px solid #16352E; padding-bottom: env(safe-area-inset-bottom); }
+  .nav { max-width: 640px; margin: 0 auto; padding: 6px 8px; display: flex; gap: 4px; }
+  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border-radius: 10px; font-size: 11px; font-weight: 500; background: none; border: none; color: var(--muted2); cursor: pointer; }
+  .nav-btn.active { color: var(--gold); }
   .space-y > * + * { margin-top: 20px; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -239,6 +240,18 @@ function addMonths(date, n) {
   var d = new Date(date.getTime());
   d.setMonth(d.getMonth() + n);
   return d;
+}
+function computePayoffDate(debt, meses) {
+  var today = new Date();
+  var next;
+  if (debt.day) {
+    var y = today.getFullYear(), m = today.getMonth();
+    if (today.getDate() > debt.day) { m += 1; }
+    next = new Date(y, m, debt.day);
+  } else {
+    next = today;
+  }
+  return addMonths(next, meses - 1);
 }
 function submitDebt() {
   var amt = parseFloat(state.debtForm.amount);
@@ -480,20 +493,41 @@ function renderGraficas() {
   return html;
 }
 
-function debtListHTML(title, items, accent) {
+function matchCategory(name) {
+  var norm = (name || '').trim().toLowerCase();
+  var found = CATEGORIAS_GASTO.filter(function (c) { return c.toLowerCase() === norm; });
+  return found.length ? found[0] : null;
+}
+function categorySpentThisMonth(category) {
+  var now = new Date();
+  var y = now.getFullYear(), m = now.getMonth() + 1;
+  return sumBy(state.transactions.filter(function (t) {
+    var ym = getYM(t.date);
+    return t.type === 'gasto' && t.category === category && ym.year === y && ym.month === m;
+  }));
+}
+
+function debtListHTML(title, items, accent, linkToCategory) {
   var total = sumBy(items);
   var html = '<div class="card"><div class="between" style="margin-bottom:4px;"><span class="label">' + title + '</span><span class="mono" style="font-size:12px;color:' + accent + ';">' + fmtMoney(total) + '</span></div>';
   if (items.length === 0) {
     html += '<p class="muted" style="font-size:12px;padding:10px 0;">Nada registrado todavía.</p>';
   } else {
     items.forEach(function (d) {
-      html += '<div class="tx-row"><div style="flex:1;min-width:0;">';
+      html += '<div class="tx-row" style="align-items:flex-start;"><div style="flex:1;min-width:0;">';
       html += '<p class="truncate" style="margin:0;font-size:14px;">' + escapeHtml(d.name) + '</p>';
       html += '<p class="muted" style="margin:2px 0 0;font-size:11px;">' + (d.day ? ('Día ' + d.day) : 'Sin fecha fija') + (d.notes ? (' · ' + escapeHtml(d.notes)) : '') + '</p>';
       if (d.type === 'deuda' && d.balance > 0 && d.amount > 0) {
         var meses = Math.ceil(d.balance / d.amount);
-        var payoff = addMonths(new Date(), meses);
+        var payoff = computePayoffDate(d, meses);
         html += '<p class="mono" style="margin:4px 0 0;font-size:11px;color:' + GOLD + ';">Saldo ' + fmtMoney(d.balance) + ' · faltan ' + meses + ' cuota' + (meses === 1 ? '' : 's') + ' (~' + MESES[payoff.getMonth()].slice(0, 3) + ' ' + payoff.getFullYear() + ')</p>';
+      }
+      var matched = linkToCategory ? matchCategory(d.name) : null;
+      if (matched) {
+        var spent = categorySpentThisMonth(matched);
+        var remaining = d.amount - spent;
+        html += '<div style="margin-top:6px;max-width:280px;">' + progressBarHTML(d.amount > 0 ? spent / d.amount : 0, 6) + '</div>';
+        html += '<p class="mono" style="margin:4px 0 0;font-size:11px;color:' + (remaining >= 0 ? INCOME : EXPENSE) + ';">Gastado ' + fmtMoney(spent) + ' de ' + fmtMoney(d.amount) + ' este mes · Queda ' + fmtMoney(remaining) + '</p>';
       }
       html += '</div>';
       html += '<span class="mono" style="font-size:14px;color:' + accent + ';">' + fmtMoney(d.amount) + '</span>';
@@ -530,32 +564,39 @@ function renderDeudas() {
   if (df.type === 'deuda') {
     html += '<div style="margin-bottom:10px;"><input type="number" inputmode="decimal" placeholder="Saldo pendiente total (opc.)" value="' + escapeHtml(df.balance) + '" oninput="setDebtBalance(this.value)"></div>';
   }
+  if (df.type === 'variable') {
+    html += '<p class="muted" style="font-size:11px;margin:-4px 0 10px;">Tip: si el nombre coincide con una categoría (Comida, Transporte, etc.), se compara automáticamente contra lo ya gastado ahí este mes.</p>';
+  }
   html += '<div style="margin-bottom:12px;"><input type="text" placeholder="Notas (opcional)" value="' + escapeHtml(df.notes) + '" oninput="setDebtNotes(this.value)"></div>';
   html += '<button class="btn btn-block" style="background:' + GOLD + ';color:#20140A;" onclick="submitDebt()">Agregar</button></div>';
 
-  html += debtListHTML('Deudas', deudas, GOLD);
-  html += debtListHTML('Gastos fijos', fijos, '#5EB1F7');
-  html += debtListHTML('Gastos variables', variables, VARIABLE_COLOR);
+  html += debtListHTML('Deudas', deudas, GOLD, false);
+  html += debtListHTML('Gastos fijos', fijos, '#5EB1F7', false);
+  html += debtListHTML('Gastos variables', variables, VARIABLE_COLOR, true);
   html += '</div>';
   return html;
 }
 
 /* ================= Header + master render ================= */
 function headerHTML() {
+  var html = '<header class="header"><div class="header-inner">';
+  html += '<span class="logo-badge">' + icon('receipt', 18) + '</span>';
+  html += '<div><p class="app-title">MoneyNes</p><p class="app-sub">Control de gastos e ingresos</p></div></div></header>';
+  return html;
+}
+
+function bottomNavHTML() {
   var tabs = [
     { id: 'agregar', label: 'Agregar', icon: 'plus' },
     { id: 'resumen', label: 'Resumen', icon: 'dashboard' },
     { id: 'graficas', label: 'Gráficas', icon: 'bars' },
     { id: 'deudas', label: 'Deudas', icon: 'landmark' }
   ];
-  var html = '<header class="header"><div class="header-inner">';
-  html += '<span class="logo-badge">' + icon('receipt', 18) + '</span>';
-  html += '<div><p class="app-title">MoneyNes</p><p class="app-sub">Control de gastos e ingresos</p></div></div>';
-  html += '<nav class="nav">';
+  var html = '<div class="bottom-nav-wrap"><nav class="nav">';
   tabs.forEach(function (t) {
-    html += '<button class="nav-btn' + (state.tab === t.id ? ' active' : '') + '" onclick="setTab(\'' + t.id + '\')">' + icon(t.icon, 17) + '<span>' + t.label + '</span></button>';
+    html += '<button class="nav-btn' + (state.tab === t.id ? ' active' : '') + '" onclick="setTab(\'' + t.id + '\')">' + icon(t.icon, 19) + '<span>' + t.label + '</span></button>';
   });
-  html += '</nav></header>';
+  html += '</nav></div>';
   return html;
 }
 
@@ -591,7 +632,7 @@ function runAnimations() {
 
 function render() {
   var app = document.getElementById('app');
-  app.innerHTML = headerHTML() + '<main class="page-wrap">' + pageHTML() + '</main>';
+  app.innerHTML = headerHTML() + '<main class="page-wrap">' + pageHTML() + '</main>' + bottomNavHTML();
   runAnimations();
 }
 
