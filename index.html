@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Mi Quincena — Control de gastos e ingresos</title>
+<title>MoneyNes — Control de gastos e ingresos</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0B1F1C" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="MoneyNes" />
 <style>
   :root {
     --bg:#0B1F1C; --card:#12302A; --card2:#0E2622; --border:#1F4A40;
@@ -520,7 +527,7 @@ function headerHTML() {
   ];
   var html = '<header class="header"><div class="header-inner">';
   html += '<span class="logo-badge">' + icon('receipt', 18) + '</span>';
-  html += '<div><p class="app-title">Mi Quincena</p><p class="app-sub">Control de gastos e ingresos</p></div></div>';
+  html += '<div><p class="app-title">MoneyNes</p><p class="app-sub">Control de gastos e ingresos</p></div></div>';
   html += '<nav class="nav">';
   tabs.forEach(function (t) {
     html += '<button class="nav-btn' + (state.tab === t.id ? ' active' : '') + '" onclick="setTab(\'' + t.id + '\')">' + icon(t.icon, 17) + '<span>' + t.label + '</span></button>';
@@ -566,6 +573,12 @@ function render() {
 }
 
 render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function (e) { console.error('SW registration failed', e); });
+  });
+}
 </script>
 </body>
 </html>
