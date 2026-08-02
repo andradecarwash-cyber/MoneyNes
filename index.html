@@ -162,7 +162,7 @@ function icon(name, size) {
 
 /* ================= State ================= */
 var state = {
-  tab: 'agregar',
+  tab: 'resumen',
   transactions: loadLS('miquincena_transactions', []),
   budgets: loadLS('miquincena_budgets', {}),
   incomeGoals: loadLS('miquincena_income_goals', {}),
@@ -304,6 +304,48 @@ function progressBarHTML(ratio, height) {
   var color = ratio > 1 ? EXPENSE : (ratio > 0.8 ? GOLD : INCOME);
   return '<div class="progress" style="height:' + height + 'px;"><div class="progress-fill" style="width:' + pct + '%;background:' + color + ';"></div></div>';
 }
+function prevMonthKeyOf(y, m) {
+  m -= 1; if (m < 1) { m = 12; y -= 1; }
+  return { year: y, month: m, key: monthKey(y, m) };
+}
+function pctChange(current, previous) {
+  if (!previous) return null;
+  return ((current - previous) / Math.abs(previous)) * 100;
+}
+function pctBadge(pct, invert) {
+  if (pct === null) return '<span class="muted" style="font-size:11px;">—</span>';
+  var good = invert ? pct <= 0 : pct >= 0;
+  var color = good ? INCOME : EXPENSE;
+  var sign = pct >= 0 ? '+' : '';
+  return '<span class="mono" style="font-size:11px;color:' + color + ';">' + sign + pct.toFixed(0) + '%</span>';
+}
+function buildDailyCumulative(monthTx, year, month) {
+  var daysInMonth = new Date(year, month, 0).getDate();
+  var dailyNet = [];
+  for (var i = 0; i <= daysInMonth; i++) dailyNet.push(0);
+  monthTx.forEach(function (t) {
+    var day = parseInt(t.date.split('-')[2], 10);
+    var amt = t.type === 'ingreso' ? Number(t.amount) : -Number(t.amount);
+    dailyNet[day] += amt;
+  });
+  var cum = [], running = 0;
+  for (var d = 1; d <= daysInMonth; d++) { running += dailyNet[d]; cum.push(running); }
+  return cum;
+}
+function sparklineSVG(values, color) {
+  if (!values || values.length < 2) return '';
+  var w = 300, h = 46;
+  var withZero = values.concat([0]);
+  var min = Math.min.apply(null, withZero), max = Math.max.apply(null, withZero);
+  var range = (max - min) || 1;
+  var stepX = w / (values.length - 1);
+  var points = values.map(function (v, i) {
+    var x = i * stepX;
+    var y = h - ((v - min) / range) * h;
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  }).join(' ');
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" style="width:100%;height:46px;display:block;"><polyline points="' + points + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
 function txRowHTML(tx) {
   var d = new Date(tx.date + 'T00:00:00');
   var dayLabel = d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3);
@@ -406,10 +448,40 @@ function renderResumen() {
   var totalDeudasFijos = sumBy(state.debts.filter(function (d) { return d.type === 'deuda' || d.type === 'fijo'; }));
   var incomeSuggestion = totalDeudasFijos + ideal;
 
+  var prevK = prevMonthKeyOf(year, month);
+  var prevTx = state.transactions.filter(function (t) { var ym = getYM(t.date); return ym.year === prevK.year && ym.month === prevK.month; });
+  var prevIngresos = sumBy(prevTx.filter(function (t) { return t.type === 'ingreso'; }));
+  var prevGastos = sumBy(prevTx.filter(function (t) { return t.type === 'gasto'; }));
+  var balance = ingresos - gastos;
+  var prevBalance = prevIngresos - prevGastos;
+  var cumValues = buildDailyCumulative(monthTx, year, month);
+
   var html = '<div class="space-y">';
   html += '<div class="between"><button class="icon-btn" onclick="goMonth(-1)">' + icon('chevLeft', 18) + '</button>';
   html += '<h2 class="font-display" style="margin:0;font-size:16px;">' + MESES[month - 1] + ' ' + year + '</h2>';
   html += '<button class="icon-btn" onclick="goMonth(1)">' + icon('chevRight', 18) + '</button></div>';
+
+  html += '<div class="card">';
+  html += '<div class="between"><span class="label">Balance del mes</span>' + pctBadge(pctChange(balance, prevBalance), false) + '</div>';
+  html += '<p class="mono" style="font-size:28px;margin:6px 0 10px;color:' + (balance >= 0 ? INCOME : EXPENSE) + ';">' + fmtMoney(balance) + '</p>';
+  html += sparklineSVG(cumValues, balance >= 0 ? INCOME : EXPENSE);
+  html += '</div>';
+
+  html += '<div class="grid-2">';
+  html += '<div class="card"><div class="between"><span class="muted" style="font-size:11px;">Ingresos</span>' + pctBadge(pctChange(ingresos, prevIngresos), false) + '</div>';
+  html += '<p class="mono" style="font-size:18px;margin:6px 0 0;color:' + INCOME + ';">' + fmtMoney(ingresos) + '</p><p class="muted" style="font-size:10px;margin-top:2px;">Este mes</p></div>';
+  html += '<div class="card"><div class="between"><span class="muted" style="font-size:11px;">Gastos</span>' + pctBadge(pctChange(gastos, prevGastos), true) + '</div>';
+  html += '<p class="mono" style="font-size:18px;margin:6px 0 0;color:' + EXPENSE + ';">' + fmtMoney(gastos) + '</p><p class="muted" style="font-size:10px;margin-top:2px;">Este mes</p></div>';
+  html += '<div class="card"><div class="between"><span class="muted" style="font-size:11px;">Ahorro</span>' + pctBadge(pctChange(balance, prevBalance), false) + '</div>';
+  html += '<p class="mono" style="font-size:18px;margin:6px 0 0;color:' + (balance >= 0 ? INCOME : EXPENSE) + ';">' + fmtMoney(balance) + '</p><p class="muted" style="font-size:10px;margin-top:2px;">Este mes</p></div>';
+  html += '<div class="card"><span class="muted" style="font-size:11px;">Meta de ingresos</span>';
+  if (incomeGoal > 0) {
+    var metaPct = Math.min(100, (ingresos / incomeGoal) * 100);
+    html += '<p class="mono" style="font-size:18px;margin:6px 0 6px;color:' + GOLD + ';">' + metaPct.toFixed(0) + '%</p>' + progressBarHTML(ingresos / incomeGoal, 6);
+  } else {
+    html += '<p class="muted" style="font-size:12px;margin-top:10px;">Sin meta fijada</p>';
+  }
+  html += '</div></div>';
 
   html += '<div class="card" style="position:relative;">';
   html += '<div class="between label"><span>Ingresos del mes</span><span>Presupuesto ideal</span></div>';
