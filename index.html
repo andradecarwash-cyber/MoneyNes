@@ -157,6 +157,93 @@ function persistAll() {
   saveLS('miquincena_budgets', state.budgets);
   saveLS('miquincena_debts', state.debts);
   saveLS('miquincena_income_goals', state.incomeGoals);
+  if (typeof cloudSave === 'function') cloudSave();
+}
+
+/* ================= Nube (Firebase, opcional) ================= */
+// Configuración web del proyecto de Firebase de MoneyNes. No es secreta.
+// Mientras esté vacía (null), la app funciona solo en este teléfono, como siempre.
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBcnKBBuFAM1CdPEWU_dHuANoStmfhx-gM",
+  authDomain: "moneynes-8d261.firebaseapp.com",
+  projectId: "moneynes-8d261",
+  storageBucket: "moneynes-8d261.firebasestorage.app",
+  messagingSenderId: "1029966726031",
+  appId: "1:1029966726031:web:abd84f79804262317901fa"
+};
+var cloud = { on: false, user: null, ready: false, unsub: null, timer: null, error: '' };
+function loadScript(src) {
+  return new Promise(function (res, rej) { var el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+}
+function cloudData() {
+  return JSON.parse(JSON.stringify({ transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts }));
+}
+function cloudDoc() { return firebase.firestore().collection('moneynes').doc(cloud.user.uid); }
+function initCloud() {
+  if (!FIREBASE_CONFIG || window.MONEYNES_DEMO) return;
+  var base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  loadScript(base + 'firebase-app-compat.js')
+    .then(function () { return loadScript(base + 'firebase-auth-compat.js'); })
+    .then(function () { return loadScript(base + 'firebase-firestore-compat.js'); })
+    .then(function () {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      cloud.on = true;
+      firebase.auth().getRedirectResult().catch(function (e) { cloud.error = e && e.code || 'error'; });
+      firebase.auth().onAuthStateChanged(onCloudUser);
+      render();
+    })
+    .catch(function (e) { console.error('Nube', e); cloud.error = 'No se pudo cargar la nube'; });
+}
+function cloudSignIn() {
+  var prov = new firebase.auth.GoogleAuthProvider();
+  firebase.auth().signInWithPopup(prov).catch(function (e) {
+    var code = e && e.code || '';
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/popup-closed-by-user') {
+      if (code !== 'auth/popup-closed-by-user') firebase.auth().signInWithRedirect(prov);
+      return;
+    }
+    showToast('No se pudo entrar (' + code + ')'); render();
+  });
+}
+function cloudSignOut() { firebase.auth().signOut(); state.sheet = null; showToast('Salió de su cuenta. Sus datos siguen en este teléfono.'); render(); }
+function onCloudUser(u) {
+  if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+  cloud.user = u; cloud.ready = false; render();
+  if (!u) return;
+  cloudDoc().get().then(function (doc) {
+    if (!loadLS('moneynes_copia_antes_de_nube', null)) {
+      saveLS('moneynes_copia_antes_de_nube', { savedAt: new Date().toISOString(), data: cloudData() });
+    }
+    if (!doc.exists) {
+      var d = cloudData(); d.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+      return cloudDoc().set(d).then(function () { showToast('Sus datos ya están guardados en la nube'); });
+    }
+    applyCloud(doc.data());
+  }).then(function () {
+    cloud.ready = true;
+    cloud.unsub = cloudDoc().onSnapshot(function (doc) {
+      if (!doc.exists || doc.metadata.hasPendingWrites) return;
+      applyCloud(doc.data());
+    });
+    render();
+  }).catch(function (e) { console.error('Nube', e); cloud.error = e && e.code || 'error'; showToast('No se pudo leer la nube (' + cloud.error + ')'); render(); });
+}
+function applyCloud(d) {
+  var incoming = { transactions: d.transactions || [], budgets: d.budgets || {}, incomeGoals: d.incomeGoals || {}, debts: d.debts || [] };
+  if (JSON.stringify(incoming) === JSON.stringify(cloudData())) return;
+  state.transactions = incoming.transactions; state.budgets = incoming.budgets;
+  state.incomeGoals = incoming.incomeGoals; state.debts = incoming.debts;
+  saveLS('miquincena_transactions', state.transactions); saveLS('miquincena_budgets', state.budgets);
+  saveLS('miquincena_debts', state.debts); saveLS('miquincena_income_goals', state.incomeGoals);
+  render();
+}
+function cloudSave() {
+  if (!cloud.user || !cloud.ready) return;
+  if (cloud.timer) clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(function () {
+    var d = cloudData(); d.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+    cloudDoc().set(d).catch(function (e) { console.error('Nube', e); showToast('No se pudo guardar en la nube. Quedó guardado en el teléfono.'); render(); });
+  }, 600);
 }
 
 /* ================= Helpers ================= */
@@ -1138,8 +1225,19 @@ function sheetHTML() {
       body += '<button class="type-btn" style="justify-content:flex-start;' + (on ? 'border-color:' + GOLD + ';color:' + GOLD + ';background:' + GOLD + '1A;' : '') + '" onclick="chooseTheme(\'' + k + '\')"><span style="width:20px;height:20px;border-radius:50%;background:' + th.bg + ';border:3px solid ' + th.accent + ';flex-shrink:0;"></span>' + th.name + '</button>';
     });
     body += '</div>';
+    if (cloud.on) {
+      body += '<p style="font-size:17px;font-weight:700;margin:0 0 4px;">Nube</p>';
+      if (cloud.user) {
+        body += '<p class="muted small" style="margin:0 0 6px;">' + (cloud.ready ? 'Guardando en la cuenta ' : 'Conectando con ') + escapeHtml(cloud.user.email || '') + '. Puede abrir MoneyNes en otro aparato con la misma cuenta.</p>';
+        body += '<button class="sheet-item" onclick="cloudSignOut()">' + icon('x', 18) + ' Salir de la cuenta</button>';
+      } else {
+        body += '<p class="muted small" style="margin:0 0 6px;">Entre con Google para guardar sus datos en su cuenta y no perderlos si cambia de teléfono.</p>';
+        body += '<button class="sheet-item" style="color:' + GOLD + ';" onclick="cloudSignIn()">' + icon('upload', 18) + ' Entrar con Google</button>';
+      }
+      body += '<div style="height:14px;"></div>';
+    }
     body += '<p style="font-size:17px;font-weight:700;margin:0 0 4px;">Copia de seguridad</p>';
-    body += '<p class="muted small" style="margin:0 0 10px;">Sus datos solo viven en este teléfono. Si se borra Chrome o cambia de teléfono, se pierden. Guarde una copia de vez en cuando (por ejemplo, cada quincena) y mándesela por WhatsApp o Drive.</p>';
+    if (!cloud.user) body += '<p class="muted small" style="margin:0 0 10px;">Sus datos solo viven en este teléfono. Si se borra Chrome o cambia de teléfono, se pierden. Guarde una copia de vez en cuando (por ejemplo, cada quincena) y mándesela por WhatsApp o Drive.</p>';
     body += '<button class="sheet-item" onclick="exportBackup()">' + icon('download', 18) + ' Guardar una copia</button>';
     body += '<button class="sheet-item" onclick="pickBackup()">' + icon('upload', 18) + ' Abrir un archivo de MoneyNes</button>';
     body += '<input id="backupFile" type="file" accept="application/json,.json" style="display:none;" onchange="importBackup(this)">';
@@ -1227,6 +1325,7 @@ function render() {
 }
 
 render();
+initCloud();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
