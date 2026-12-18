@@ -1057,6 +1057,21 @@ function renderDeudas() {
   if (totalSaldo > 0) {
     html += '<span class="label">Lo que debe en total</span>';
     html += '<p class="mono" style="font-size:32px;margin:4px 0 12px;color:' + GOLD + ';">' + fmtMoney(totalSaldo) + '</p>';
+    var groups = [
+      { title: 'Tarjetas de crédito', items: tarjetas, color: CARD_COLOR },
+      { title: 'Préstamos y créditos', items: deudas, color: GOLD }
+    ];
+    groups.forEach(function (g) {
+      var withBal = g.items.filter(function (d) { return d.balance > 0; }).sort(function (a, b) { return b.balance - a.balance; });
+      if (!withBal.length) return;
+      var sub = withBal.reduce(function (t, d) { return t + Number(d.balance); }, 0);
+      html += '<div style="margin:0 0 12px;">';
+      html += '<div class="between" style="font-size:15px;margin-bottom:5px;"><span style="font-weight:700;">' + g.title + '</span><span class="mono">' + fmtMoney(sub) + '</span></div>';
+      html += '<div class="progress" style="height:6px;"><div class="progress-fill" style="width:' + (sub / totalSaldo * 100) + '%;background:' + g.color + ';"></div></div>';
+      html += '<p class="muted small" style="margin:5px 0 0;line-height:1.5;">' + withBal.map(function (d) { return escapeHtml(d.name) + ' ' + fmtMoney(d.balance); }).join(' · ') + '</p>';
+      html += '</div>';
+    });
+    html += '<div style="border-top:1px solid var(--line);margin:4px 0 12px;"></div>';
   }
   html += '<div class="grid-2">';
   html += '<div><span class="muted small">Cuotas y fijos al mes</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + EXPENSE + ';">' + fmtMoney(totalMensual) + '</p></div>';
@@ -1070,7 +1085,7 @@ function renderDeudas() {
     html += '<div class="card">' + emptyState('landmark', 'Agregue sus tarjetas, deudas y gastos fijos para ver cuándo toca pagar cada uno.') + '</div>';
   }
   html += debtListHTML('Tarjetas de crédito', sorted(tarjetas), CARD_COLOR);
-  html += debtListHTML('Deudas', sorted(deudas), GOLD);
+  html += debtListHTML('Préstamos y créditos', sorted(deudas), GOLD);
   html += debtListHTML('Gastos fijos', sorted(fijos), FIJO_COLOR);
   html += debtListHTML('Gastos variables', variables, VAR_COLOR);
   if (state.debts.length) html += '<p class="muted small" style="text-align:center;margin-top:12px;">Toque una para registrar un pago, editarla o borrarla.</p>';
