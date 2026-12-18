@@ -14,59 +14,72 @@
 <style>
   :root {
     --bg:#0B1F1C; --card:#12302A; --card2:#0E2622; --border:#1F4A40;
-    --text:#EDEDE3; --muted:#7FA79A; --muted2:#5E8478;
+    --text:#EDEDE3; --muted:#8FB5A8; --muted2:#6E9488;
     --income:#2DD4A7; --expense:#FF6B6B; --gold:#F5A623;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
   body {
-    background: var(--bg); color: var(--text);
+    background: var(--bg); color: var(--text); font-size: 15px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   button, input, select { font-family: inherit; }
-  .mono { font-variant-numeric: tabular-nums; font-family: "Courier New", Courier, monospace; }
+  .mono { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -.01em; }
   .font-display { font-weight: 700; }
-  .page-wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 100px; }
+  .page-wrap { max-width: 640px; margin: 0 auto; padding: 18px 16px 110px; }
   .header { position: sticky; top: 0; z-index: 20; background: rgba(11,31,28,.97); border-bottom: 1px solid #16352E; }
-  .header-inner { max-width: 640px; margin: 0 auto; padding: 16px 16px 14px; display: flex; align-items: center; gap: 10px; }
+  .header-inner { max-width: 640px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
   .logo-badge { width: 36px; height: 36px; border-radius: 10px; background: rgba(245,166,35,.15); color: var(--gold); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .app-title { font-weight: 600; font-size: 17px; line-height: 1.25; margin: 0; }
+  .app-title { font-weight: 700; font-size: 18px; line-height: 1.2; margin: 0; }
   .app-sub { font-size: 12px; color: var(--muted); line-height: 1.25; margin: 0; }
   .bottom-nav-wrap { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: rgba(11,31,28,.97); backdrop-filter: blur(6px); border-top: 1px solid #16352E; padding-bottom: env(safe-area-inset-bottom); }
   .nav { max-width: 640px; margin: 0 auto; padding: 6px 8px; display: flex; gap: 4px; }
-  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border-radius: 10px; font-size: 11px; font-weight: 500; background: none; border: none; color: var(--muted2); cursor: pointer; }
-  .nav-btn.active { color: var(--gold); }
-  .space-y > * + * { margin-top: 20px; }
+  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; font-size: 12px; font-weight: 600; background: none; border: none; color: var(--muted2); cursor: pointer; }
+  .nav-btn.active { color: var(--gold); background: rgba(245,166,35,.10); }
+  .space-y > * + * { margin-top: 16px; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   .row { display: flex; align-items: center; }
-  .between { display: flex; align-items: center; justify-content: space-between; }
-  .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
   .muted { color: var(--muted); }
+  .small { font-size: 13px; }
   .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  input, select { width: 100%; background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px; color: var(--text); outline: none; }
+  input, select { width: 100%; background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 16px; color: var(--text); outline: none; }
   input:focus, select:focus { border-color: var(--gold); }
-  .btn { border: none; border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 14px; padding: 13px; }
+  .btn { border: none; border-radius: 14px; font-weight: 700; cursor: pointer; font-size: 16px; padding: 15px; }
   .btn-block { width: 100%; }
-  .icon-btn { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px; color: var(--muted); cursor: pointer; display: inline-flex; }
-  .type-btn { padding: 12px; border-radius: 12px; font-weight: 600; font-size: 14px; border: 1px solid var(--border); background: var(--card); color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
-  .method-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 500; width: 100%; }
-  .amount-input { font-size: 34px; background: transparent; border: none; outline: none; text-align: center; width: 160px; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .link-btn { background: none; border: none; color: var(--gold); font-weight: 600; font-size: 14px; cursor: pointer; padding: 8px 0; }
+  .icon-btn { background: var(--card); border: 1px solid var(--border); border-radius: 12px; width: 42px; height: 42px; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .type-btn { padding: 13px; border-radius: 14px; font-weight: 700; font-size: 15px; border: 1px solid var(--border); background: var(--card); color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .method-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; width: 100%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--border); background: var(--card); color: var(--muted); border-radius: 999px; padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .chip.on { background: rgba(245,166,35,.15); border-color: var(--gold); color: var(--gold); }
+  .amount-input { font-size: 40px; background: transparent; border: none; outline: none; text-align: center; width: 200px; padding: 0; }
   .progress { height: 8px; border-radius: 999px; background: var(--card2); border: 1px solid var(--border); overflow: hidden; }
   .progress-fill { height: 100%; border-radius: 999px; transition: width .7s ease; }
-  .divider-dash { position: relative; border-top: 2px dashed #2A5C50; margin: 16px 0; }
-  .notch { position: absolute; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); border: 1px solid var(--border); }
-  .notch-l { left: -20px; } .notch-r { right: -20px; }
-  .tx-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #16352E; }
+  .tx-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid #16352E; cursor: pointer; width: 100%; background: none; border-left: none; border-right: none; border-top: none; color: inherit; text-align: left; font: inherit; }
   .tx-row:last-child { border-bottom: none; }
   .badge-round { border-radius: 999px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 36px 0; text-align: center; color: var(--muted); }
+  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 30px 0; text-align: center; color: var(--muted); }
   .bars-wrap { display: flex; align-items: flex-end; gap: 4px; height: 150px; }
   .bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
   .bar-pair { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
   .bar { flex: 1; border-radius: 2px 2px 0 0; transition: height .7s ease; }
-  .bar-label { font-size: 9px; color: var(--muted); }
+  .bar-label { font-size: 10px; color: var(--muted); }
+  .q-title { font-size: 12px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: .05em; margin: 10px 0 2px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: var(--card); border: 1px solid var(--border); border-bottom: none; border-radius: 20px 20px 0 0; width: 100%; max-width: 640px; padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); max-height: 88vh; overflow-y: auto; }
+  .sheet-grip { width: 40px; height: 4px; border-radius: 4px; background: var(--border); margin: 0 auto 14px; }
+  .sheet-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 15px 6px; background: none; border: none; border-bottom: 1px solid #16352E; color: var(--text); font-size: 16px; cursor: pointer; text-align: left; }
+  .sheet-item:last-child { border-bottom: none; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30; background: #EDEDE3; color: #0B1F1C; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.35); max-width: calc(100% - 32px); }
+  .toast button { background: none; border: none; color: #0E7A5E; font-weight: 800; font-size: 15px; cursor: pointer; padding: 4px 2px; }
+  .demo-banner { background: rgba(245,166,35,.15); color: var(--gold); text-align: center; font-size: 13px; font-weight: 600; padding: 8px 12px; }
   .shake { animation: shake .3s; }
   @keyframes shake { 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-4px)} 40%,60%{transform:translateX(4px)} }
   @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
@@ -90,7 +103,7 @@ window.addEventListener('error', function (e) {
 <script>
 /* ================= Constants ================= */
 var MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-var CATEGORIAS_GASTO = ['Comida','Transporte','Servicios','Vivienda','Salud','Entretenimiento','Negocio','Vehículo','Otros'];
+var CATEGORIAS_GASTO = ['Comida','Transporte','Servicios','Vivienda','Deudas','Salud','Entretenimiento','Negocio','Vehículo','Otros'];
 var CATEGORIAS_INGRESO = ['Cliente','Salario','Venta','Otros'];
 var METODOS = [
   { id: 'efectivo', label: 'Efectivo', icon: 'wallet', color: '#2DD4A7' },
@@ -102,10 +115,12 @@ var INCOME = '#2DD4A7', EXPENSE = '#FF6B6B', GOLD = '#F5A623';
 
 /* ================= Storage ================= */
 function loadLS(key, fallback) {
+  if (window.MONEYNES_DEMO) return window.MONEYNES_DEMO[key] !== undefined ? window.MONEYNES_DEMO[key] : fallback;
   try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
   catch (e) { console.error(e); return fallback; }
 }
 function saveLS(key, val) {
+  if (window.MONEYNES_DEMO) return;
   try { localStorage.setItem(key, JSON.stringify(val)); }
   catch (e) { console.error(e); }
 }
@@ -155,6 +170,9 @@ function icon(name, size) {
     x: '<line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/>',
     alert: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="13"/><circle cx="12" cy="16.2" r="0.6" fill="currentColor" stroke="none"/>',
     receipt: '<path d="M5 3h14v18l-2-1.3L15 21l-2-1.3L11 21l-2-1.3L7 21l-2-1.3z"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/>',
+    more: '<circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+    download: '<path d="M12 4v11"/><polyline points="7,10 12,15 17,10"/><line x1="4" y1="20" x2="20" y2="20"/>',
+    upload: '<path d="M12 15V4"/><polyline points="7,9 12,4 17,9"/><line x1="4" y1="20" x2="20" y2="20"/>',
     piggy: '<circle cx="13" cy="13" r="7"/><path d="M18 11h2v3h-2z"/><circle cx="10" cy="11" r="0.6" fill="currentColor" stroke="none"/><line x1="9" y1="20" x2="9" y2="22"/><line x1="17" y1="20" x2="17" y2="22"/>'
   };
   return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (paths[name] || '') + '</svg>';
@@ -166,19 +184,40 @@ var state = {
   transactions: loadLS('miquincena_transactions', []),
   budgets: loadLS('miquincena_budgets', {}),
   incomeGoals: loadLS('miquincena_income_goals', {}),
-  debts: loadLS('miquincena_debts', []),
+  debts: loadLS('miquincena_debts', []).map(function (d) { if (!d.type) d.type = 'deuda'; return d; }),
   resYear: new Date().getFullYear(),
   resMonth: new Date().getMonth() + 1,
   chartYear: new Date().getFullYear(),
   editingBudget: false,
   editingIncomeGoal: false,
-  form: { type: 'gasto', method: 'efectivo', category: CATEGORIAS_GASTO[0], date: todayISO(), amount: '', desc: '' },
-  debtForm: { type: 'deuda', name: '', amount: '', balance: '', day: '', notes: '' }
+  showDebtForm: false,
+  sheet: null,
+  toast: null,
+  form: { type: 'gasto', method: 'efectivo', category: CATEGORIAS_GASTO[0], date: todayISO(), amount: '', desc: '', editId: null },
+  debtForm: { type: 'deuda', name: '', amount: '', balance: '', day: '', notes: '', editId: null },
+  payForm: { amount: '', method: 'transferencia' }
 };
 var animState = {};
+var toastTimer = null;
+
+/* ================= Toast + sheet ================= */
+function showToast(text, undoFn) {
+  state.toast = { text: text, undo: undoFn || null };
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { state.toast = null; render(); }, 5000);
+}
+function undoToast() {
+  var t = state.toast;
+  if (t && t.undo) t.undo();
+  state.toast = null;
+  if (toastTimer) clearTimeout(toastTimer);
+  persistAll(); render();
+}
+function openSheet(kind, id) { state.sheet = { kind: kind, id: id }; render(); }
+function closeSheet() { state.sheet = null; render(); }
 
 /* ================= Actions ================= */
-function setTab(t) { state.tab = t; render(); }
+function setTab(t) { state.tab = t; state.sheet = null; render(); window.scrollTo(0, 0); }
 
 function setFormType(t) {
   state.form.type = t;
@@ -186,7 +225,7 @@ function setFormType(t) {
   render();
 }
 function setFormMethod(m) { state.form.method = m; render(); }
-function setFormCategory(v) { state.form.category = v; }
+function setFormCategory(v) { state.form.category = v; render(); }
 function setFormDate(v) { state.form.date = v; }
 function setFormAmount(v) { state.form.amount = v; }
 function setFormDesc(v) { state.form.desc = v; }
@@ -196,20 +235,66 @@ function flashError(elId) {
   if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 }
 
+function resetForm(keepType) {
+  var t = keepType || 'gasto';
+  state.form = { type: t, method: state.form.method || 'efectivo', category: t === 'gasto' ? CATEGORIAS_GASTO[0] : CATEGORIAS_INGRESO[0], date: todayISO(), amount: '', desc: '', editId: null };
+}
+
 function submitTransaction() {
   var amt = parseFloat(state.form.amount);
   if (!(amt > 0) || !state.form.date) { flashError('amountBox'); return; }
-  state.transactions.push({
-    id: uid(), type: state.form.type, amount: amt, method: state.form.method,
-    category: state.form.category, description: (state.form.desc || '').trim(), date: state.form.date
-  });
+  var f = state.form;
+  var isIngreso = f.type === 'ingreso';
+  if (f.editId) {
+    state.transactions.forEach(function (t) {
+      if (t.id === f.editId) {
+        t.type = f.type; t.amount = amt; t.method = f.method; t.category = f.category;
+        t.description = (f.desc || '').trim(); t.date = f.date;
+      }
+    });
+    persistAll();
+    resetForm(f.type);
+    showToast('Cambios guardados');
+    state.tab = 'resumen';
+    render();
+    return;
+  }
+  var tx = {
+    id: uid(), type: f.type, amount: amt, method: f.method,
+    category: f.category, description: (f.desc || '').trim(), date: f.date
+  };
+  state.transactions.push(tx);
   persistAll();
   state.form.amount = ''; state.form.desc = '';
+  showToast((isIngreso ? 'Ingreso' : 'Gasto') + ' de ' + fmtMoney(amt) + ' agregado', function () {
+    state.transactions = state.transactions.filter(function (t) { return t.id !== tx.id; });
+  });
   render();
 }
+function startEditTransaction(id) {
+  var tx = state.transactions.filter(function (t) { return t.id === id; })[0];
+  if (!tx) return;
+  state.form = { type: tx.type, method: tx.method, category: tx.category, date: tx.date, amount: String(tx.amount), desc: tx.description || '', editId: tx.id };
+  state.sheet = null; state.tab = 'agregar';
+  render(); window.scrollTo(0, 0);
+}
+function cancelEditTransaction() { resetForm(); render(); }
 function deleteTransaction(id) {
-  state.transactions = state.transactions.filter(function (t) { return t.id !== id; });
-  persistAll(); render();
+  var idx = -1, removed = null;
+  state.transactions.forEach(function (t, i) { if (t.id === id) { idx = i; removed = t; } });
+  if (!removed) return;
+  state.transactions.splice(idx, 1);
+  // If it was a debt payment, give the balance back.
+  var debt = removed.debtId ? state.debts.filter(function (d) { return d.id === removed.debtId; })[0] : null;
+  var balanceBefore = debt ? debt.balance : null;
+  if (debt && debt.type === 'deuda' && debt.balance != null) { debt.balance = Math.round((Number(debt.balance) + Number(removed.amount)) * 100) / 100; }
+  state.sheet = null;
+  persistAll();
+  showToast('Movimiento borrado', function () {
+    state.transactions.splice(idx, 0, removed);
+    if (debt) debt.balance = balanceBefore;
+  });
+  render();
 }
 
 function goMonth(delta) {
@@ -251,6 +336,7 @@ function useIncomeSuggestion(val) {
   persistAll(); render();
 }
 
+/* ---- Debts ---- */
 function setDebtType(t) { state.debtForm.type = t; render(); }
 function setDebtName(v) { state.debtForm.name = v; }
 function setDebtAmount(v) { state.debtForm.amount = v; }
@@ -267,36 +353,145 @@ function computePayoffDate(debt, meses) {
   var next;
   if (debt.day) {
     var y = today.getFullYear(), m = today.getMonth();
-    if (today.getDate() > debt.day) { m += 1; }
+    if (today.getDate() > debt.day || paidThisMonth(debt)) { m += 1; }
     next = new Date(y, m, debt.day);
   } else {
     next = today;
   }
   return addMonths(next, meses - 1);
 }
+function openDebtForm() {
+  state.debtForm = { type: state.debtForm.type || 'deuda', name: '', amount: '', balance: '', day: '', notes: '', editId: null };
+  state.showDebtForm = true; render();
+  var el = document.getElementById('debtNameInput'); if (el) el.focus();
+}
+function closeDebtForm() { state.showDebtForm = false; state.debtForm.editId = null; render(); }
+function startEditDebt(id) {
+  var d = state.debts.filter(function (x) { return x.id === id; })[0];
+  if (!d) return;
+  state.debtForm = { type: d.type || 'deuda', name: d.name, amount: String(d.amount), balance: d.balance != null ? String(d.balance) : '', day: d.day ? String(d.day) : '', notes: d.notes || '', editId: d.id };
+  state.showDebtForm = true; state.sheet = null;
+  render(); window.scrollTo(0, 0);
+}
 function submitDebt() {
-  var amt = parseFloat(state.debtForm.amount);
-  var name = (state.debtForm.name || '').trim();
+  var df = state.debtForm;
+  var amt = parseFloat(df.amount);
+  var name = (df.name || '').trim();
   if (!name || !(amt > 0)) { flashError('debtNameBox'); return; }
-  var balance = parseFloat(state.debtForm.balance);
-  state.debts.push({
-    id: uid(), name: name, amount: amt, type: state.debtForm.type || 'deuda',
-    balance: (state.debtForm.type === 'deuda' && balance > 0) ? balance : null,
-    day: state.debtForm.day ? parseInt(state.debtForm.day, 10) : null,
-    notes: (state.debtForm.notes || '').trim()
-  });
+  var balance = parseFloat(df.balance);
+  var data = {
+    name: name, amount: amt, type: df.type || 'deuda',
+    balance: (df.type === 'deuda' && balance >= 0 && df.balance !== '') ? balance : null,
+    day: df.day ? parseInt(df.day, 10) : null,
+    notes: (df.notes || '').trim()
+  };
+  if (df.editId) {
+    state.debts.forEach(function (d) { if (d.id === df.editId) { for (var k in data) d[k] = data[k]; } });
+    showToast('Cambios guardados');
+  } else {
+    data.id = uid();
+    state.debts.push(data);
+    showToast(name + ' agregado');
+  }
   persistAll();
-  state.debtForm = { type: state.debtForm.type, name: '', amount: '', balance: '', day: '', notes: '' };
+  state.debtForm = { type: df.type, name: '', amount: '', balance: '', day: '', notes: '', editId: null };
+  state.showDebtForm = false;
   render();
 }
 function deleteDebt(id) {
-  state.debts = state.debts.filter(function (d) { return d.id !== id; });
-  persistAll(); render();
+  var idx = -1, removed = null;
+  state.debts.forEach(function (d, i) { if (d.id === id) { idx = i; removed = d; } });
+  if (!removed) return;
+  state.debts.splice(idx, 1);
+  state.sheet = null;
+  persistAll();
+  showToast(removed.name + ' borrado', function () { state.debts.splice(idx, 0, removed); });
+  render();
+}
+function paymentsOf(debt, y, m) {
+  return state.transactions.filter(function (t) {
+    if (t.debtId !== debt.id) return false;
+    var ym = getYM(t.date); return ym.year === y && ym.month === m;
+  });
+}
+function paidThisMonth(debt) {
+  var now = new Date();
+  return paymentsOf(debt, now.getFullYear(), now.getMonth() + 1).length > 0;
+}
+function openPay(id) {
+  var d = state.debts.filter(function (x) { return x.id === id; })[0];
+  if (!d) return;
+  var suggested = d.balance != null && d.balance > 0 ? Math.min(d.amount, d.balance) : d.amount;
+  state.payForm = { amount: String(Math.round(suggested * 100) / 100), method: state.payForm.method || 'transferencia' };
+  state.sheet = { kind: 'pay', id: id };
+  render();
+}
+function setPayAmount(v) { state.payForm.amount = v; }
+function setPayMethod(m) { state.payForm.method = m; render(); }
+function submitPay() {
+  var d = state.debts.filter(function (x) { return x.id === state.sheet.id; })[0];
+  var amt = parseFloat(state.payForm.amount);
+  if (!d || !(amt > 0)) { flashError('payBox'); return; }
+  var before = d.balance;
+  var tx = {
+    id: uid(), type: 'gasto', amount: amt, method: state.payForm.method,
+    category: d.type === 'deuda' ? 'Deudas' : matchCategory(d.name) || (d.type === 'fijo' ? 'Servicios' : 'Otros'),
+    description: 'Pago ' + d.name, date: todayISO(), debtId: d.id, balanceBefore: before
+  };
+  state.transactions.push(tx);
+  if (d.type === 'deuda' && d.balance != null) d.balance = Math.max(0, Math.round((d.balance - amt) * 100) / 100);
+  state.sheet = null;
+  persistAll();
+  showToast('Pago de ' + fmtMoney(amt) + ' registrado', function () {
+    state.transactions = state.transactions.filter(function (t) { return t.id !== tx.id; });
+    d.balance = before;
+  });
+  render();
+}
+
+/* ---- Backup ---- */
+function exportBackup() {
+  var data = { app: 'MoneyNes', version: 1, savedAt: new Date().toISOString(), transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts };
+  var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'moneynes-respaldo-' + todayISO() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  state.sheet = null;
+  showToast('Copia guardada en Descargas');
+  render();
+}
+function pickBackup() { var el = document.getElementById('backupFile'); if (el) el.click(); }
+function importBackup(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var data = JSON.parse(reader.result);
+      if (!data || !Array.isArray(data.transactions) || !Array.isArray(data.debts)) throw new Error('formato');
+      var ok = window.confirm('Esto reemplaza lo que hay ahora en la app por la copia del ' + (data.savedAt ? data.savedAt.slice(0, 10) : 'archivo') + ' (' + data.transactions.length + ' movimientos). ¿Seguir?');
+      if (!ok) return;
+      state.transactions = data.transactions;
+      state.debts = data.debts;
+      state.budgets = data.budgets || {};
+      state.incomeGoals = data.incomeGoals || {};
+      persistAll();
+      state.sheet = null;
+      showToast('Copia restaurada');
+      render();
+    } catch (e) {
+      window.alert('Ese archivo no es una copia de MoneyNes.');
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
 }
 
 /* ================= Small render helpers ================= */
 function emptyState(name, text) {
-  return '<div class="empty">' + icon(name, 28) + '<p style="max-width:220px;margin:0;font-size:13px;">' + escapeHtml(text) + '</p></div>';
+  return '<div class="empty">' + icon(name, 28) + '<p style="max-width:240px;margin:0;font-size:14px;">' + escapeHtml(text) + '</p></div>';
 }
 function progressBarHTML(ratio, height) {
   height = height || 8;
@@ -313,11 +508,11 @@ function pctChange(current, previous) {
   return ((current - previous) / Math.abs(previous)) * 100;
 }
 function pctBadge(pct, invert) {
-  if (pct === null) return '<span class="muted" style="font-size:11px;">—</span>';
+  if (pct === null) return '';
   var good = invert ? pct <= 0 : pct >= 0;
   var color = good ? INCOME : EXPENSE;
   var sign = pct >= 0 ? '+' : '';
-  return '<span class="mono" style="font-size:11px;color:' + color + ';">' + sign + pct.toFixed(0) + '%</span>';
+  return '<span class="mono" style="font-size:12px;color:' + color + ';">' + sign + pct.toFixed(0) + '% vs. mes anterior</span>';
 }
 function buildDailyCumulative(monthTx, year, month) {
   var daysInMonth = new Date(year, month, 0).getDate();
@@ -346,26 +541,27 @@ function sparklineSVG(values, color) {
   }).join(' ');
   return '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" style="width:100%;height:46px;display:block;"><polyline points="' + points + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
+function dayLabelOf(dateStr) {
+  var d = new Date(dateStr + 'T00:00:00');
+  return d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3).toLowerCase();
+}
 function txRowHTML(tx) {
-  var d = new Date(tx.date + 'T00:00:00');
-  var dayLabel = d.getDate() + ' ' + MESES[d.getMonth()].slice(0, 3);
   var isIngreso = tx.type === 'ingreso';
   var m = METODOS.filter(function (x) { return x.id === tx.method; })[0] || METODOS[0];
-  var html = '<div class="tx-row">';
-  html += '<span class="badge-round" style="width:28px;height:28px;background:' + m.color + '22;color:' + m.color + ';">' + icon(m.icon, 14) + '</span>';
+  var html = '<button class="tx-row" onclick="openSheet(\'tx\',\'' + tx.id + '\')">';
+  html += '<span class="badge-round" style="width:36px;height:36px;background:' + m.color + '22;color:' + m.color + ';">' + icon(m.icon, 17) + '</span>';
   html += '<div style="flex:1;min-width:0;">';
-  html += '<p class="truncate" style="margin:0;font-size:14px;">' + escapeHtml(tx.category) + (tx.description ? ' · ' + escapeHtml(tx.description) : '') + '</p>';
-  html += '<p class="mono muted" style="margin:2px 0 0;font-size:11px;">' + dayLabel + ' · Q' + getQuincena(tx.date) + '</p>';
+  html += '<p class="truncate" style="margin:0;font-size:15px;font-weight:600;">' + escapeHtml(tx.description || tx.category) + '</p>';
+  html += '<p class="muted" style="margin:2px 0 0;font-size:13px;">' + (tx.description ? escapeHtml(tx.category) + ' · ' : '') + dayLabelOf(tx.date) + '</p>';
   html += '</div>';
-  html += '<span class="mono" style="font-size:14px;color:' + (isIngreso ? INCOME : EXPENSE) + ';">' + (isIngreso ? '+' : '-') + fmtMoney(tx.amount) + '</span>';
-  html += '<button onclick="deleteTransaction(\'' + tx.id + '\')" style="background:none;border:none;color:#5E8478;cursor:pointer;padding:4px;">' + icon('trash', 15) + '</button>';
-  html += '</div>';
+  html += '<span class="mono" style="font-size:16px;color:' + (isIngreso ? INCOME : EXPENSE) + ';">' + (isIngreso ? '+' : '−') + fmtMoney(tx.amount) + '</span>';
+  html += '</button>';
   return html;
 }
 function statCardHTML(label, key, value, color) {
-  return '<div class="card" style="text-align:center;">' +
-    '<p class="muted" style="font-size:10px;text-transform:uppercase;margin:0 0 4px;">' + label + '</p>' +
-    '<span class="mono animated-num" data-anim-key="' + key + '" data-anim-target="' + value + '" style="font-size:14px;color:' + color + ';">' + fmtMoney(animState[key] !== undefined ? animState[key] : value) + '</span>' +
+  return '<div class="card" style="text-align:center;padding:14px 8px;">' +
+    '<p class="muted" style="font-size:12px;text-transform:uppercase;margin:0 0 4px;font-weight:600;">' + label + '</p>' +
+    '<span class="mono animated-num" data-anim-key="' + key + '" data-anim-target="' + value + '" style="font-size:15px;color:' + color + ';">' + fmtMoney(animState[key] !== undefined ? animState[key] : value) + '</span>' +
     '</div>';
 }
 function breakdownBarsHTML(items) {
@@ -373,11 +569,51 @@ function breakdownBarsHTML(items) {
   var html = '';
   items.forEach(function (it) {
     html += '<div style="margin-bottom:12px;">';
-    html += '<div class="between" style="font-size:12px;margin-bottom:4px;"><span>' + escapeHtml(it.name) + '</span><span class="mono muted">' + fmtMoney(it.value) + '</span></div>';
+    html += '<div class="between" style="font-size:14px;margin-bottom:5px;"><span>' + escapeHtml(it.name) + '</span><span class="mono">' + fmtMoney(it.value) + '</span></div>';
     html += '<div class="progress"><div class="progress-fill" style="width:' + ((it.value / max) * 100) + '%;background:' + it.color + ';"></div></div>';
     html += '</div>';
   });
   return html;
+}
+function inlineEditHTML(inputId, value, onOk, onCancel) {
+  var html = '<div class="row" style="gap:6px;margin-top:8px;"><span class="mono muted" style="font-size:18px;">$</span>';
+  html += '<input id="' + inputId + '" type="number" inputmode="decimal" value="' + (value || '') + '" style="flex:1;border-color:' + GOLD + ';">';
+  html += '<button class="icon-btn" onclick="' + onOk + '" style="color:' + INCOME + ';">' + icon('check', 18) + '</button>';
+  html += '<button class="icon-btn" onclick="' + onCancel + '" style="color:' + EXPENSE + ';">' + icon('x', 18) + '</button></div>';
+  return html;
+}
+
+/* ---- Upcoming payments ---- */
+function nextDueInfo(d) {
+  if (!d.day) return null;
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var paid = paidThisMonth(d);
+  var y = today.getFullYear(), m = today.getMonth();
+  var dim = new Date(y, m + 1, 0).getDate();
+  var due = new Date(y, m, Math.min(d.day, dim));
+  if (paid) {
+    var dim2 = new Date(y, m + 2, 0).getDate();
+    due = new Date(y, m + 1, Math.min(d.day, dim2));
+  }
+  var days = Math.round((due - today) / 86400000);
+  return { due: due, days: days, paid: paid };
+}
+function dueTextHTML(info) {
+  if (!info) return '<span class="muted small">Sin fecha fija</span>';
+  if (info.paid) return '<span class="pill" style="background:' + INCOME + '22;color:' + INCOME + ';">Pagado este mes</span>';
+  if (info.days < 0) return '<span class="pill" style="background:' + GOLD + '22;color:' + GOLD + ';">El día ' + info.due.getDate() + ' ya pasó</span>';
+  if (info.days === 0) return '<span class="pill" style="background:' + EXPENSE + '22;color:' + EXPENSE + ';">Vence hoy</span>';
+  if (info.days <= 3) return '<span class="pill" style="background:' + EXPENSE + '22;color:' + EXPENSE + ';">En ' + info.days + ' día' + (info.days === 1 ? '' : 's') + '</span>';
+  return '<span class="muted small">Día ' + info.due.getDate() + ' · en ' + info.days + ' días</span>';
+}
+function upcomingDebts() {
+  return state.debts.filter(function (d) { return d.type === 'deuda' || d.type === 'fijo'; })
+    .map(function (d) { return { d: d, info: nextDueInfo(d) }; })
+    .sort(function (a, b) {
+      var ka = a.info ? (a.info.paid ? 1000 + a.info.days : a.info.days) : 5000;
+      var kb = b.info ? (b.info.paid ? 1000 + b.info.days : b.info.days) : 5000;
+      return ka - kb;
+    });
 }
 
 /* ================= Page renders ================= */
@@ -385,44 +621,51 @@ function renderAgregar() {
   var f = state.form;
   var categories = f.type === 'gasto' ? CATEGORIAS_GASTO : CATEGORIAS_INGRESO;
   var isIngreso = f.type === 'ingreso';
+  var accent = isIngreso ? INCOME : EXPENSE;
   var now = new Date();
   var curYear = now.getFullYear(), curMonth = now.getMonth() + 1;
-  var recent = state.transactions.filter(function (t) { var ym = getYM(t.date); return ym.year === curYear && ym.month === curMonth; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  var recent = state.transactions.filter(function (t) { var ym = getYM(t.date); return ym.year === curYear && ym.month === curMonth; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 5);
 
   var html = '<div class="space-y">';
+  if (f.editId) html += '<div class="between"><span class="label" style="color:' + GOLD + ';">Editando movimiento</span><button class="link-btn" onclick="cancelEditTransaction()">Cancelar</button></div>';
   html += '<div class="grid-2">';
-  html += '<button class="type-btn" style="' + (f.type === 'gasto' ? ('background:' + EXPENSE + ';color:#20100F;border-color:' + EXPENSE + ';') : '') + '" onclick="setFormType(\'gasto\')">' + icon('trendDown', 16) + ' Gasto</button>';
-  html += '<button class="type-btn" style="' + (f.type === 'ingreso' ? ('background:' + INCOME + ';color:#07231C;border-color:' + INCOME + ';') : '') + '" onclick="setFormType(\'ingreso\')">' + icon('trendUp', 16) + ' Ingreso</button>';
+  html += '<button class="type-btn" style="' + (f.type === 'gasto' ? ('background:' + EXPENSE + ';color:#20100F;border-color:' + EXPENSE + ';') : '') + '" onclick="setFormType(\'gasto\')">' + icon('trendDown', 17) + ' Gasto</button>';
+  html += '<button class="type-btn" style="' + (f.type === 'ingreso' ? ('background:' + INCOME + ';color:#07231C;border-color:' + INCOME + ';') : '') + '" onclick="setFormType(\'ingreso\')">' + icon('trendUp', 17) + ' Ingreso</button>';
   html += '</div>';
 
-  html += '<div class="card" id="amountBox" style="text-align:center;">';
+  html += '<div class="card" id="amountBox" style="text-align:center;padding:20px 16px;">';
   html += '<div class="label">Monto</div>';
-  html += '<div class="row" style="justify-content:center;gap:4px;margin-top:4px;">';
-  html += '<span class="mono" style="font-size:26px;color:var(--muted);">$</span>';
-  html += '<input class="amount-input mono" type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(f.amount) + '" oninput="setFormAmount(this.value)" style="color:' + (isIngreso ? INCOME : EXPENSE) + ';">';
+  html += '<div class="row" style="justify-content:center;gap:4px;margin-top:6px;">';
+  html += '<span class="mono" style="font-size:30px;color:var(--muted);">$</span>';
+  html += '<input class="amount-input mono" type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(f.amount) + '" oninput="setFormAmount(this.value)" style="color:' + accent + ';">';
   html += '</div></div>';
 
-  html += '<div><div class="label" style="margin-bottom:8px;">Método de pago</div><div class="grid-3">';
+  html += '<div><div class="label" style="margin-bottom:8px;">Categoría</div><div class="chips">';
+  categories.forEach(function (c) {
+    html += '<button class="chip' + (f.category === c ? ' on' : '') + '" onclick="setFormCategory(\'' + c + '\')">' + c + '</button>';
+  });
+  html += '</div></div>';
+
+  html += '<div><div class="label" style="margin-bottom:8px;">Cómo pagó</div><div class="grid-3">';
   METODOS.forEach(function (m) {
     var active = f.method === m.id;
-    html += '<button class="method-btn" onclick="setFormMethod(\'' + m.id + '\')" style="' + (active ? ('border-color:' + m.color + ';background:' + m.color + '1A;color:' + m.color + ';') : '') + '">' + icon(m.icon, 18) + '<span>' + m.label + '</span></button>';
+    html += '<button class="method-btn" onclick="setFormMethod(\'' + m.id + '\')" style="' + (active ? ('border-color:' + m.color + ';background:' + m.color + '1A;color:' + m.color + ';') : '') + '">' + icon(m.icon, 20) + '<span>' + m.label + '</span></button>';
   });
   html += '</div></div>';
 
   html += '<div class="grid-2">';
-  html += '<div><div class="label" style="margin-bottom:6px;">Categoría</div><select onchange="setFormCategory(this.value); render();">';
-  categories.forEach(function (c) { html += '<option value="' + c + '"' + (f.category === c ? ' selected' : '') + '>' + c + '</option>'; });
-  html += '</select></div>';
-  html += '<div><div class="label" style="margin-bottom:6px;">Fecha</div><input type="date" value="' + (f.date || todayISO()) + '" onchange="setFormDate(this.value); render();"></div>';
+  html += '<div><div class="label" style="margin-bottom:6px;">Fecha</div><input type="date" value="' + (f.date || todayISO()) + '" onchange="setFormDate(this.value);"></div>';
+  html += '<div><div class="label" style="margin-bottom:6px;">Nota (opcional)</div><input type="text" placeholder="Ej. Almuerzo" value="' + escapeHtml(f.desc) + '" oninput="setFormDesc(this.value)"></div>';
   html += '</div>';
 
-  html += '<div><div class="label" style="margin-bottom:6px;">Descripción (opcional)</div><input type="text" placeholder="Ej. Almuerzo con cliente" value="' + escapeHtml(f.desc) + '" oninput="setFormDesc(this.value)"></div>';
+  html += '<button class="btn btn-block" onclick="submitTransaction()" style="background:' + accent + ';color:#0B1F1C;">' + (f.editId ? 'Guardar cambios' : ('Agregar ' + (isIngreso ? 'ingreso' : 'gasto'))) + '</button>';
 
-  html += '<button class="btn btn-block" onclick="submitTransaction()" style="background:' + (isIngreso ? INCOME : EXPENSE) + ';color:#0B1F1C;">Agregar ' + (isIngreso ? 'ingreso' : 'gasto') + '</button>';
-
-  html += '<div class="card"><div class="label" style="margin-bottom:4px;">Movimientos de este mes</div>';
-  html += recent.length === 0 ? emptyState('receipt', 'Aún no has registrado nada este mes.') : recent.map(txRowHTML).join('');
-  html += '</div></div>';
+  if (!f.editId) {
+    html += '<div class="card"><div class="between"><span class="label">Últimos de este mes</span>' + (recent.length ? '<button class="link-btn" onclick="setTab(\'resumen\')">Ver todos</button>' : '') + '</div>';
+    html += recent.length === 0 ? emptyState('receipt', 'Aún no ha registrado nada este mes.') : recent.map(txRowHTML).join('');
+    html += '</div>';
+  }
+  html += '</div>';
   return html;
 }
 
@@ -436,17 +679,12 @@ function renderResumen() {
 
   var q1tx = monthTx.filter(function (t) { return getQuincena(t.date) === 1; });
   var q2tx = monthTx.filter(function (t) { return getQuincena(t.date) === 2; });
-  var q1Gasto = sumBy(q1tx.filter(function (t) { return t.type === 'gasto'; }));
-  var q2Gasto = sumBy(q2tx.filter(function (t) { return t.type === 'gasto'; }));
-  var q1Ingreso = sumBy(q1tx.filter(function (t) { return t.type === 'ingreso'; }));
-  var q2Ingreso = sumBy(q2tx.filter(function (t) { return t.type === 'ingreso'; }));
   var halfIdeal = ideal / 2;
-  var porMetodo = METODOS.map(function (m) { return { m: m, total: sumBy(monthTx.filter(function (t) { return t.type === 'gasto' && t.method === m.id; })) }; });
 
   var incomeGoal = state.incomeGoals[key] || 0;
   var incomeRestante = incomeGoal - ingresos;
   var totalDeudasFijos = sumBy(state.debts.filter(function (d) { return d.type === 'deuda' || d.type === 'fijo'; }));
-  var incomeSuggestion = totalDeudasFijos + ideal;
+  var incomeSuggestion = Math.round((totalDeudasFijos + ideal) * 100) / 100;
 
   var prevK = prevMonthKeyOf(year, month);
   var prevTx = state.transactions.filter(function (t) { var ym = getYM(t.date); return ym.year === prevK.year && ym.month === prevK.month; });
@@ -455,112 +693,98 @@ function renderResumen() {
   var balance = ingresos - gastos;
   var prevBalance = prevIngresos - prevGastos;
   var cumValues = buildDailyCumulative(monthTx, year, month);
+  var now = new Date();
+  var isCurrent = year === now.getFullYear() && month === now.getMonth() + 1;
 
   var html = '<div class="space-y">';
-  html += '<div class="between"><button class="icon-btn" onclick="goMonth(-1)">' + icon('chevLeft', 18) + '</button>';
-  html += '<h2 class="font-display" style="margin:0;font-size:16px;">' + MESES[month - 1] + ' ' + year + '</h2>';
-  html += '<button class="icon-btn" onclick="goMonth(1)">' + icon('chevRight', 18) + '</button></div>';
+  html += '<div class="between"><button class="icon-btn" onclick="goMonth(-1)" aria-label="Mes anterior">' + icon('chevLeft', 18) + '</button>';
+  html += '<h2 class="font-display" style="margin:0;font-size:18px;">' + MESES[month - 1] + ' ' + year + '</h2>';
+  html += '<button class="icon-btn" onclick="goMonth(1)" aria-label="Mes siguiente">' + icon('chevRight', 18) + '</button></div>';
 
+  // 1. Balance hero
   html += '<div class="card">';
-  html += '<div class="between"><span class="label">Balance del mes</span>' + pctBadge(pctChange(balance, prevBalance), false) + '</div>';
-  html += '<p class="mono" style="font-size:28px;margin:6px 0 10px;color:' + (balance >= 0 ? INCOME : EXPENSE) + ';">' + fmtMoney(balance) + '</p>';
+  html += '<span class="label">Le queda este mes</span>';
+  html += '<p class="mono animated-num" data-anim-key="bal-' + key + '" data-anim-target="' + balance + '" style="font-size:34px;margin:4px 0 2px;color:' + (balance >= 0 ? INCOME : EXPENSE) + ';">' + fmtMoney(animState['bal-' + key] !== undefined ? animState['bal-' + key] : balance) + '</p>';
+  html += '<div style="margin-bottom:10px;">' + pctBadge(pctChange(balance, prevBalance), false) + '</div>';
   html += sparklineSVG(cumValues, balance >= 0 ? INCOME : EXPENSE);
-  html += '</div>';
-
-  html += '<div class="grid-2">';
-  html += '<div class="card"><div class="between"><span class="muted" style="font-size:11px;">Ingresos</span>' + pctBadge(pctChange(ingresos, prevIngresos), false) + '</div>';
-  html += '<p class="mono" style="font-size:18px;margin:6px 0 0;color:' + INCOME + ';">' + fmtMoney(ingresos) + '</p><p class="muted" style="font-size:10px;margin-top:2px;">Este mes</p></div>';
-  html += '<div class="card"><div class="between"><span class="muted" style="font-size:11px;">Gastos</span>' + pctBadge(pctChange(gastos, prevGastos), true) + '</div>';
-  html += '<p class="mono" style="font-size:18px;margin:6px 0 0;color:' + EXPENSE + ';">' + fmtMoney(gastos) + '</p><p class="muted" style="font-size:10px;margin-top:2px;">Este mes</p></div>';
-  html += '<div class="card"><div class="between"><span class="muted" style="font-size:11px;">Ahorro</span>' + pctBadge(pctChange(balance, prevBalance), false) + '</div>';
-  html += '<p class="mono" style="font-size:18px;margin:6px 0 0;color:' + (balance >= 0 ? INCOME : EXPENSE) + ';">' + fmtMoney(balance) + '</p><p class="muted" style="font-size:10px;margin-top:2px;">Este mes</p></div>';
-  html += '<div class="card"><span class="muted" style="font-size:11px;">Meta de ingresos</span>';
-  if (incomeGoal > 0) {
-    var metaPct = Math.min(100, (ingresos / incomeGoal) * 100);
-    html += '<p class="mono" style="font-size:18px;margin:6px 0 6px;color:' + GOLD + ';">' + metaPct.toFixed(0) + '%</p>' + progressBarHTML(ingresos / incomeGoal, 6);
-  } else {
-    html += '<p class="muted" style="font-size:12px;margin-top:10px;">Sin meta fijada</p>';
-  }
+  html += '<div class="grid-2" style="margin-top:14px;">';
+  html += '<div><span class="muted small">Entró</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + INCOME + ';">+' + fmtMoney(ingresos) + '</p></div>';
+  html += '<div style="text-align:right;"><span class="muted small">Salió</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + EXPENSE + ';">−' + fmtMoney(gastos) + '</p></div>';
   html += '</div></div>';
 
-  html += '<div class="card" style="position:relative;">';
-  html += '<div class="between label"><span>Ingresos del mes</span><span>Presupuesto ideal</span></div>';
-  html += '<div class="between" style="margin-top:4px;align-items:center;">';
-  html += '<span class="mono animated-num" data-anim-key="ingresos-' + key + '" data-anim-target="' + ingresos + '" style="font-size:20px;color:' + INCOME + ';">' + fmtMoney(animState['ingresos-' + key] !== undefined ? animState['ingresos-' + key] : ingresos) + '</span>';
-  if (state.editingBudget) {
-    html += '<div class="row" style="gap:4px;"><span class="mono muted" style="font-size:13px;">$</span>';
-    html += '<input id="budgetDraftInput" type="number" value="' + (ideal || '') + '" style="width:80px;background:var(--card2);border:1px solid ' + GOLD + ';border-radius:6px;padding:3px 6px;font-size:13px;">';
-    html += '<button onclick="confirmEditBudget()" style="background:none;border:none;color:' + INCOME + ';cursor:pointer;padding:4px;">' + icon('check', 16) + '</button>';
-    html += '<button onclick="cancelEditBudget()" style="background:none;border:none;color:' + EXPENSE + ';cursor:pointer;padding:4px;">' + icon('x', 16) + '</button></div>';
-  } else {
-    html += '<button onclick="startEditBudget()" style="background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:6px;color:' + GOLD + ';font-size:20px;" class="mono">' + fmtMoney(ideal) + ' <span class="muted" style="font-size:13px;">' + icon('pencil', 13) + '</span></button>';
-  }
-  html += '</div>';
-  html += '<div class="divider-dash"><span class="notch notch-l"></span><span class="notch notch-r"></span></div>';
-  html += '<div class="between label"><span>Gastado</span><span>Restante</span></div>';
-  html += '<div class="between" style="margin-top:4px;">';
-  html += '<span class="mono animated-num" data-anim-key="gastos-' + key + '" data-anim-target="' + gastos + '" style="font-size:24px;color:' + EXPENSE + ';">' + fmtMoney(animState['gastos-' + key] !== undefined ? animState['gastos-' + key] : gastos) + '</span>';
-  html += '<span class="mono animated-num" data-anim-key="restante-' + key + '" data-anim-target="' + restante + '" style="font-size:24px;color:' + (restante >= 0 ? INCOME : EXPENSE) + ';">' + fmtMoney(animState['restante-' + key] !== undefined ? animState['restante-' + key] : restante) + '</span>';
-  html += '</div><div style="margin-top:12px;">' + progressBarHTML(ideal > 0 ? gastos / ideal : 0) + '</div>';
-  if (ideal > 0 && gastos > ideal) html += '<p style="margin-top:8px;font-size:12px;color:#FF9B9B;display:flex;align-items:center;gap:5px;">' + icon('alert', 13) + ' Te pasaste del presupuesto ideal.</p>';
-  if (ideal === 0) html += '<p class="muted" style="margin-top:8px;font-size:12px;">Toca el lápiz para fijar tu presupuesto ideal del mes.</p>';
-  html += '</div>';
-
-  html += '<div class="card">';
-  html += '<div class="between"><span class="label">Meta de ingresos</span>';
-  if (state.editingIncomeGoal) {
-    html += '<div class="row" style="gap:4px;"><span class="mono muted" style="font-size:13px;">$</span>';
-    html += '<input id="incomeGoalDraftInput" type="number" value="' + (incomeGoal || '') + '" style="width:80px;background:var(--card2);border:1px solid ' + GOLD + ';border-radius:6px;padding:3px 6px;font-size:13px;">';
-    html += '<button onclick="confirmEditIncomeGoal()" style="background:none;border:none;color:' + INCOME + ';cursor:pointer;padding:4px;">' + icon('check', 16) + '</button>';
-    html += '<button onclick="cancelEditIncomeGoal()" style="background:none;border:none;color:' + EXPENSE + ';cursor:pointer;padding:4px;">' + icon('x', 16) + '</button></div>';
-  } else {
-    html += '<button onclick="startEditIncomeGoal()" style="background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:6px;color:' + GOLD + ';font-size:16px;" class="mono">' + fmtMoney(incomeGoal) + ' <span class="muted" style="font-size:12px;">' + icon('pencil', 12) + '</span></button>';
-  }
-  html += '</div>';
-  if (incomeGoal > 0) {
-    html += '<div style="margin-top:10px;">' + progressBarHTML(ingresos / incomeGoal) + '</div>';
-    if (incomeRestante > 0) {
-      html += '<p class="muted" style="font-size:12px;margin-top:8px;">Te faltan ' + fmtMoney(incomeRestante) + ' para llegar a tu meta este mes.</p>';
-    } else {
-      html += '<p style="font-size:12px;margin-top:8px;color:' + INCOME + ';">Meta alcanzada, llevas ' + fmtMoney(Math.abs(incomeRestante)) + ' de más.</p>';
+  // 2. Upcoming payments (current month only)
+  if (isCurrent) {
+    var soon = upcomingDebts().filter(function (x) { return x.info && !x.info.paid && x.info.days <= 7; });
+    if (soon.length) {
+      html += '<div class="card" style="border-color:' + GOLD + '55;"><div class="between" style="margin-bottom:2px;"><span class="label" style="color:' + GOLD + ';">Pagos de esta semana</span><button class="link-btn" onclick="setTab(\'deudas\')">Ver todos</button></div>';
+      soon.slice(0, 3).forEach(function (x) {
+        html += '<div class="between" style="padding:10px 0;border-bottom:1px solid #16352E;"><div style="min-width:0;"><p class="truncate" style="margin:0;font-weight:600;">' + escapeHtml(x.d.name) + '</p>' + dueTextHTML(x.info) + '</div>';
+        html += '<button class="chip" style="color:' + GOLD + ';border-color:' + GOLD + '88;flex-shrink:0;" onclick="openPay(\'' + x.d.id + '\')">Pagar ' + fmtMoney(x.d.amount) + '</button></div>';
+      });
+      html += '</div>';
     }
+  }
+
+  // 3. Budget + income goal
+  html += '<div class="card">';
+  html += '<div class="between"><span class="label">Presupuesto de gastos</span>';
+  if (!state.editingBudget) html += '<button class="icon-btn" style="width:36px;height:36px;" onclick="startEditBudget()" aria-label="Cambiar presupuesto">' + icon('pencil', 15) + '</button>';
+  html += '</div>';
+  if (state.editingBudget) {
+    html += inlineEditHTML('budgetDraftInput', ideal, 'confirmEditBudget()', 'cancelEditBudget()');
+  } else if (ideal > 0) {
+    html += '<p style="margin:6px 0 8px;font-size:15px;"><span class="mono" style="color:' + EXPENSE + ';">' + fmtMoney(gastos) + '</span> <span class="muted">de</span> <span class="mono">' + fmtMoney(ideal) + '</span></p>';
+    html += progressBarHTML(gastos / ideal, 10);
+    html += restante >= 0
+      ? '<p class="small" style="margin:8px 0 0;color:' + INCOME + ';">Le quedan ' + fmtMoney(restante) + ' para gastar</p>'
+      : '<p class="small" style="margin:8px 0 0;color:#FF9B9B;">Se pasó por ' + fmtMoney(-restante) + '</p>';
   } else {
-    html += '<p class="muted" style="font-size:12px;margin-top:6px;">Aún no has puesto una meta.</p>';
+    html += '<button class="link-btn" onclick="startEditBudget()">+ Poner cuánto quiere gastar este mes</button>';
   }
-  if (incomeSuggestion > 0 && incomeGoal !== incomeSuggestion) {
-    html += '<p class="muted" style="font-size:11px;margin-top:10px;">Sugerencia según tus deudas, fijos y presupuesto: <span class="mono" style="color:' + GOLD + ';">' + fmtMoney(incomeSuggestion) + '</span> <button onclick="useIncomeSuggestion(' + incomeSuggestion + ')" style="background:none;border:none;color:' + GOLD + ';text-decoration:underline;cursor:pointer;font-size:11px;padding:0;margin-left:2px;">usar</button></p>';
+  html += '<div style="border-top:1px solid #16352E;margin:14px 0;"></div>';
+  html += '<div class="between"><span class="label">Meta de ingresos</span>';
+  if (!state.editingIncomeGoal) html += '<button class="icon-btn" style="width:36px;height:36px;" onclick="startEditIncomeGoal()" aria-label="Cambiar meta">' + icon('pencil', 15) + '</button>';
+  html += '</div>';
+  if (state.editingIncomeGoal) {
+    html += inlineEditHTML('incomeGoalDraftInput', incomeGoal, 'confirmEditIncomeGoal()', 'cancelEditIncomeGoal()');
+  } else if (incomeGoal > 0) {
+    html += '<p style="margin:6px 0 8px;font-size:15px;"><span class="mono" style="color:' + INCOME + ';">' + fmtMoney(ingresos) + '</span> <span class="muted">de</span> <span class="mono">' + fmtMoney(incomeGoal) + '</span></p>';
+    html += '<div class="progress" style="height:10px;"><div class="progress-fill" style="width:' + Math.min(100, ingresos / incomeGoal * 100) + '%;background:' + INCOME + ';"></div></div>';
+    html += incomeRestante > 0
+      ? '<p class="muted small" style="margin:8px 0 0;">Le faltan ' + fmtMoney(incomeRestante) + ' para la meta</p>'
+      : '<p class="small" style="margin:8px 0 0;color:' + INCOME + ';">Meta alcanzada, lleva ' + fmtMoney(-incomeRestante) + ' de más</p>';
+  } else {
+    html += '<button class="link-btn" onclick="startEditIncomeGoal()">+ Poner cuánto quiere ganar este mes</button>';
+  }
+  if (incomeSuggestion > 0 && incomeGoal !== incomeSuggestion && !state.editingIncomeGoal) {
+    html += '<p class="muted small" style="margin:10px 0 0;">Para cubrir deudas, fijos y presupuesto necesita <span class="mono" style="color:' + GOLD + ';">' + fmtMoney(incomeSuggestion) + '</span>. <button class="link-btn" style="padding:0;" onclick="useIncomeSuggestion(' + incomeSuggestion + ')">Usar como meta</button></p>';
   }
   html += '</div>';
 
+  // 4. Quincenas
   html += '<div class="grid-2">';
-  [[1, q1Gasto, q1Ingreso], [2, q2Gasto, q2Ingreso]].forEach(function (q) {
-    html += '<div class="card"><div class="label">Quincena ' + q[0] + '</div>';
-    html += '<p class="muted" style="font-size:10px;margin:2px 0 8px;">' + (q[0] === 1 ? 'Días 1–15' : 'Días 16–fin') + '</p>';
-    html += '<p class="mono" style="font-size:17px;margin:0;color:' + EXPENSE + ';">' + fmtMoney(q[1]) + '</p>';
-    html += '<p class="muted" style="font-size:11px;margin:2px 0 8px;">gastado</p>';
-    html += progressBarHTML(halfIdeal > 0 ? q[1] / halfIdeal : 0, 6);
-    html += '<p style="font-size:11px;margin-top:8px;color:' + INCOME + ';">+' + fmtMoney(q[2]) + ' ingresos</p></div>';
+  [[1, q1tx], [2, q2tx]].forEach(function (q) {
+    var g = sumBy(q[1].filter(function (t) { return t.type === 'gasto'; }));
+    var i = sumBy(q[1].filter(function (t) { return t.type === 'ingreso'; }));
+    html += '<div class="card" style="padding:14px;"><div class="label">Quincena ' + q[0] + '</div>';
+    html += '<p class="muted" style="font-size:12px;margin:2px 0 10px;">' + (q[0] === 1 ? 'Días 1 al 15' : 'Día 16 al fin') + '</p>';
+    html += '<p class="mono" style="font-size:16px;margin:0;color:' + INCOME + ';">+' + fmtMoney(i) + '</p>';
+    html += '<p class="mono" style="font-size:16px;margin:2px 0 10px;color:' + EXPENSE + ';">−' + fmtMoney(g) + '</p>';
+    if (halfIdeal > 0) html += progressBarHTML(g / halfIdeal, 6);
+    html += '</div>';
   });
   html += '</div>';
 
-  html += '<div class="card"><div class="label" style="margin-bottom:12px;">Gastado por método</div><div class="grid-3">';
-  porMetodo.forEach(function (pm) {
-    var pct = gastos > 0 ? (pm.total / gastos * 100) : 0;
-    html += '<div style="text-align:center;"><span class="badge-round" style="width:36px;height:36px;margin:0 auto 6px;background:' + pm.m.color + '22;color:' + pm.m.color + ';">' + icon(pm.m.icon, 16) + '</span>';
-    html += '<p class="mono" style="font-size:14px;margin:0;">' + fmtMoney(pm.total) + '</p>';
-    html += '<p class="muted" style="font-size:11px;margin:2px 0 0;">' + pm.m.label + ' · ' + pct.toFixed(0) + '%</p></div>';
-  });
-  html += '</div></div>';
-
+  // 5. Movements
   var sorted = monthTx.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   var q1s = sorted.filter(function (t) { return getQuincena(t.date) === 1; });
   var q2s = sorted.filter(function (t) { return getQuincena(t.date) === 2; });
-  html += '<div class="card"><div class="label" style="margin-bottom:4px;">Movimientos del mes</div>';
+  html += '<div class="card"><div class="between"><span class="label">Movimientos</span><span class="muted small">Toque uno para editar o borrar</span></div>';
   if (monthTx.length === 0) {
     html += emptyState('piggy', 'No hay movimientos este mes todavía.');
   } else {
-    if (q1s.length > 0) { html += '<p style="font-size:11px;font-weight:600;color:' + GOLD + ';text-transform:uppercase;margin:8px 0 4px;">Quincena 1</p>' + q1s.map(txRowHTML).join(''); }
-    if (q2s.length > 0) { html += '<p style="font-size:11px;font-weight:600;color:' + GOLD + ';text-transform:uppercase;margin:12px 0 4px;">Quincena 2</p>' + q2s.map(txRowHTML).join(''); }
+    if (q2s.length > 0) { html += '<p class="q-title">Quincena 2</p>' + q2s.map(txRowHTML).join(''); }
+    if (q1s.length > 0) { html += '<p class="q-title">Quincena 1</p>' + q1s.map(txRowHTML).join(''); }
   }
   html += '</div></div>';
   return html;
@@ -585,20 +809,21 @@ function renderGraficas() {
   var maxMonthly = Math.max(1, monthlyData.reduce(function (mx, d) { return Math.max(mx, d.Gastos, d.Ingresos); }, 0));
 
   var html = '<div class="space-y">';
-  html += '<div class="between"><button class="icon-btn" onclick="goYear(-1)">' + icon('chevLeft', 18) + '</button>';
-  html += '<h2 class="font-display" style="margin:0;font-size:16px;">' + year + '</h2>';
-  html += '<button class="icon-btn" onclick="goYear(1)">' + icon('chevRight', 18) + '</button></div>';
+  html += '<div class="between"><button class="icon-btn" onclick="goYear(-1)" aria-label="Año anterior">' + icon('chevLeft', 18) + '</button>';
+  html += '<h2 class="font-display" style="margin:0;font-size:18px;">' + year + '</h2>';
+  html += '<button class="icon-btn" onclick="goYear(1)" aria-label="Año siguiente">' + icon('chevRight', 18) + '</button></div>';
 
   html += '<div class="grid-3">';
-  html += statCardHTML('Ingresos', 'ingresos-y' + year, totalIngresos, INCOME);
-  html += statCardHTML('Gastos', 'gastos-y' + year, totalGastos, EXPENSE);
-  html += statCardHTML('Balance', 'balance-y' + year, balance, balance >= 0 ? INCOME : EXPENSE);
+  html += statCardHTML('Entró', 'ingresos-y' + year, totalIngresos, INCOME);
+  html += statCardHTML('Salió', 'gastos-y' + year, totalGastos, EXPENSE);
+  html += statCardHTML('Quedó', 'balance-y' + year, balance, balance >= 0 ? INCOME : EXPENSE);
   html += '</div>';
 
   if (!hasData) {
-    html += '<div class="card">' + emptyState('bars', 'Agrega movimientos para ver tus gráficas de este año.') + '</div>';
+    html += '<div class="card">' + emptyState('bars', 'Agregue movimientos para ver sus gráficas de este año.') + '</div>';
   } else {
-    html += '<div class="card"><div class="label" style="margin-bottom:12px;">Gastos vs. ingresos por mes</div><div class="bars-wrap">';
+    if (categoriaData.length > 0) html += '<div class="card"><div class="label" style="margin-bottom:12px;">En qué se fue el dinero</div>' + breakdownBarsHTML(categoriaData) + '</div>';
+    html += '<div class="card"><div class="label" style="margin-bottom:12px;">Entró y salió por mes</div><div class="bars-wrap">';
     monthlyData.forEach(function (d) {
       html += '<div class="bar-col"><div class="bar-pair">';
       html += '<div class="bar" style="height:' + ((d.Ingresos / maxMonthly) * 100) + '%;background:' + INCOME + ';"></div>';
@@ -606,12 +831,10 @@ function renderGraficas() {
       html += '</div><span class="bar-label">' + d.name + '</span></div>';
     });
     html += '</div>';
-    html += '<div class="row" style="justify-content:center;gap:16px;margin-top:12px;font-size:11px;color:var(--muted);">';
-    html += '<span class="row" style="gap:6px;"><span style="width:10px;height:10px;border-radius:50%;background:' + INCOME + ';display:inline-block;"></span>Ingresos</span>';
-    html += '<span class="row" style="gap:6px;"><span style="width:10px;height:10px;border-radius:50%;background:' + EXPENSE + ';display:inline-block;"></span>Gastos</span></div></div>';
-
-    if (metodoData.length > 0) html += '<div class="card"><div class="label" style="margin-bottom:12px;">Gasto por método de pago</div>' + breakdownBarsHTML(metodoData) + '</div>';
-    if (categoriaData.length > 0) html += '<div class="card"><div class="label" style="margin-bottom:12px;">Gasto por categoría</div>' + breakdownBarsHTML(categoriaData) + '</div>';
+    html += '<div class="row" style="justify-content:center;gap:16px;margin-top:12px;font-size:13px;color:var(--muted);">';
+    html += '<span class="row" style="gap:6px;"><span style="width:10px;height:10px;border-radius:50%;background:' + INCOME + ';display:inline-block;"></span>Entró</span>';
+    html += '<span class="row" style="gap:6px;"><span style="width:10px;height:10px;border-radius:50%;background:' + EXPENSE + ';display:inline-block;"></span>Salió</span></div></div>';
+    if (metodoData.length > 0) html += '<div class="card"><div class="label" style="margin-bottom:12px;">Cómo pagó</div>' + breakdownBarsHTML(metodoData) + '</div>';
   }
   html += '</div>';
   return html;
@@ -631,97 +854,182 @@ function categorySpentThisMonth(category) {
   }));
 }
 
-function debtListHTML(title, items, accent, linkToCategory) {
-  var total = sumBy(items);
-  var html = '<div class="card"><div class="between" style="margin-bottom:4px;"><span class="label">' + title + '</span><span class="mono" style="font-size:12px;color:' + accent + ';">' + fmtMoney(total) + '</span></div>';
-  if (items.length === 0) {
-    html += '<p class="muted" style="font-size:12px;padding:10px 0;">Nada registrado todavía.</p>';
-  } else {
-    items.forEach(function (d) {
-      html += '<div class="tx-row" style="align-items:flex-start;"><div style="flex:1;min-width:0;">';
-      html += '<p class="truncate" style="margin:0;font-size:14px;">' + escapeHtml(d.name) + '</p>';
-      html += '<p class="muted" style="margin:2px 0 0;font-size:11px;">' + (d.day ? ('Día ' + d.day) : 'Sin fecha fija') + (d.notes ? (' · ' + escapeHtml(d.notes)) : '') + '</p>';
-      if (d.type === 'deuda' && d.balance > 0 && d.amount > 0) {
-        var meses = Math.ceil(d.balance / d.amount);
-        var payoff = computePayoffDate(d, meses);
-        html += '<p class="mono" style="margin:4px 0 0;font-size:11px;color:' + GOLD + ';">Saldo ' + fmtMoney(d.balance) + ' · faltan ' + meses + ' cuota' + (meses === 1 ? '' : 's') + ' (~' + MESES[payoff.getMonth()].slice(0, 3) + ' ' + payoff.getFullYear() + ')</p>';
-      }
-      var matched = linkToCategory ? matchCategory(d.name) : null;
-      if (matched) {
-        var spent = categorySpentThisMonth(matched);
-        var remaining = d.amount - spent;
-        html += '<div style="margin-top:6px;max-width:280px;">' + progressBarHTML(d.amount > 0 ? spent / d.amount : 0, 6) + '</div>';
-        html += '<p class="mono" style="margin:4px 0 0;font-size:11px;color:' + (remaining >= 0 ? INCOME : EXPENSE) + ';">Gastado ' + fmtMoney(spent) + ' de ' + fmtMoney(d.amount) + ' este mes · Queda ' + fmtMoney(remaining) + '</p>';
-      }
-      html += '</div>';
-      html += '<span class="mono" style="font-size:14px;color:' + accent + ';">' + fmtMoney(d.amount) + '</span>';
-      html += '<button onclick="deleteDebt(\'' + d.id + '\')" style="background:none;border:none;color:#5E8478;cursor:pointer;padding:4px;">' + icon('trash', 15) + '</button></div>';
-    });
+function debtCardHTML(d, accent) {
+  var info = nextDueInfo(d);
+  var html = '<button class="tx-row" style="align-items:flex-start;" onclick="openSheet(\'debt\',\'' + d.id + '\')"><div style="flex:1;min-width:0;">';
+  html += '<div class="between"><p class="truncate" style="margin:0;font-size:16px;font-weight:700;">' + escapeHtml(d.name) + '</p><span class="mono" style="font-size:16px;color:' + accent + ';flex-shrink:0;">' + fmtMoney(d.amount) + '</span></div>';
+  html += '<div style="margin-top:4px;">' + (d.type === 'variable' ? '<span class="muted small">Aproximado al mes</span>' : dueTextHTML(info)) + '</div>';
+  if (d.type === 'deuda' && d.balance != null && d.amount > 0) {
+    if (d.balance <= 0) {
+      html += '<p class="small" style="margin:8px 0 0;color:' + INCOME + ';">Pagada por completo</p>';
+    } else {
+      var meses = Math.ceil(d.balance / d.amount);
+      var payoff = computePayoffDate(d, meses);
+      html += '<p class="small" style="margin:8px 0 0;">Debe <span class="mono" style="color:' + GOLD + ';">' + fmtMoney(d.balance) + '</span> <span class="muted">· termina en ' + MESES[payoff.getMonth()].toLowerCase() + ' ' + payoff.getFullYear() + ' (' + meses + ' cuota' + (meses === 1 ? '' : 's') + ')</span></p>';
+    }
   }
+  var matched = d.type === 'variable' ? matchCategory(d.name) : null;
+  if (matched) {
+    var spent = categorySpentThisMonth(matched);
+    var remaining = d.amount - spent;
+    html += '<div style="margin-top:8px;">' + progressBarHTML(d.amount > 0 ? spent / d.amount : 0, 6) + '</div>';
+    html += '<p class="small" style="margin:6px 0 0;color:' + (remaining >= 0 ? INCOME : EXPENSE) + ';">Lleva ' + fmtMoney(spent) + ' · ' + (remaining >= 0 ? 'le quedan ' + fmtMoney(remaining) : 'se pasó por ' + fmtMoney(-remaining)) + '</p>';
+  }
+  if (d.notes) html += '<p class="muted small" style="margin:6px 0 0;">' + escapeHtml(d.notes) + '</p>';
+  html += '</div></button>';
+  return html;
+}
+
+function debtListHTML(title, items, accent) {
+  if (items.length === 0) return '';
+  var html = '<div class="card"><div class="between" style="margin-bottom:2px;"><span class="label">' + title + '</span><span class="mono small" style="color:' + accent + ';">' + fmtMoney(sumBy(items)) + ' al mes</span></div>';
+  items.forEach(function (d) { html += debtCardHTML(d, accent); });
   html += '</div>';
+  return html;
+}
+
+function debtFormHTML() {
+  var df = state.debtForm;
+  var VARIABLE_COLOR = '#B98CF0';
+  var html = '<div class="card" id="debtNameBox" style="border-color:' + GOLD + '66;">';
+  html += '<div class="between" style="margin-bottom:12px;"><span class="label" style="color:' + GOLD + ';">' + (df.editId ? 'Editar' : 'Agregar') + '</span><button class="link-btn" style="padding:0;" onclick="closeDebtForm()">Cancelar</button></div>';
+  html += '<div class="grid-3" style="margin-bottom:12px;gap:6px;">';
+  html += '<button class="type-btn" style="padding:11px 4px;font-size:14px;' + (df.type === 'deuda' ? ('background:' + GOLD + '26;border-color:' + GOLD + ';color:' + GOLD + ';') : '') + '" onclick="setDebtType(\'deuda\')">Deuda</button>';
+  html += '<button class="type-btn" style="padding:11px 4px;font-size:14px;' + (df.type === 'fijo' ? 'background:#5EB1F726;border-color:#5EB1F7;color:#5EB1F7;' : '') + '" onclick="setDebtType(\'fijo\')">Gasto fijo</button>';
+  html += '<button class="type-btn" style="padding:11px 4px;font-size:14px;' + (df.type === 'variable' ? 'background:' + VARIABLE_COLOR + '26;border-color:' + VARIABLE_COLOR + ';color:' + VARIABLE_COLOR + ';' : '') + '" onclick="setDebtType(\'variable\')">Variable</button></div>';
+  html += '<div style="margin-bottom:10px;"><input id="debtNameInput" type="text" placeholder="Nombre (ej. Tarjeta, Internet, Gasolina)" value="' + escapeHtml(df.name) + '" oninput="setDebtName(this.value)"></div>';
+  html += '<div class="grid-2" style="margin-bottom:10px;">';
+  html += '<input type="number" inputmode="decimal" placeholder="' + (df.type === 'deuda' ? 'Cuota al mes' : (df.type === 'variable' ? 'Monto aprox.' : 'Monto al mes')) + '" value="' + escapeHtml(df.amount) + '" oninput="setDebtAmount(this.value)">';
+  html += '<input type="number" inputmode="numeric" min="1" max="31" placeholder="Día de pago" value="' + escapeHtml(df.day) + '" oninput="setDebtDay(this.value)"></div>';
+  if (df.type === 'deuda') {
+    html += '<div style="margin-bottom:10px;"><input type="number" inputmode="decimal" placeholder="Cuánto debe en total (opcional)" value="' + escapeHtml(df.balance) + '" oninput="setDebtBalance(this.value)"></div>';
+  }
+  if (df.type === 'variable') {
+    html += '<p class="muted small" style="margin:-2px 0 10px;">Si el nombre es igual a una categoría (Comida, Transporte...), se compara con lo que ya gastó ahí este mes.</p>';
+  }
+  html += '<div style="margin-bottom:12px;"><input type="text" placeholder="Notas (opcional)" value="' + escapeHtml(df.notes) + '" oninput="setDebtNotes(this.value)"></div>';
+  html += '<button class="btn btn-block" style="background:' + GOLD + ';color:#20140A;" onclick="submitDebt()">' + (df.editId ? 'Guardar cambios' : 'Agregar') + '</button></div>';
   return html;
 }
 
 function renderDeudas() {
-  var df = state.debtForm;
   var deudas = state.debts.filter(function (d) { return d.type === 'deuda'; });
   var fijos = state.debts.filter(function (d) { return d.type === 'fijo'; });
   var variables = state.debts.filter(function (d) { return d.type === 'variable'; });
-  var totalDeudas = sumBy(deudas), totalFijos = sumBy(fijos), totalVariables = sumBy(variables);
-  var VARIABLE_COLOR = '#B98CF0';
+  var totalMensual = sumBy(state.debts);
+  var totalSaldo = deudas.reduce(function (s, d) { return s + (d.balance > 0 ? Number(d.balance) : 0); }, 0);
+  var now = new Date();
+  var pagadoMes = sumBy(state.transactions.filter(function (t) { var ym = getYM(t.date); return t.debtId && ym.year === now.getFullYear() && ym.month === now.getMonth() + 1; }));
+  var sorted = function (arr) {
+    return arr.slice().sort(function (a, b) {
+      var ia = nextDueInfo(a), ib = nextDueInfo(b);
+      var ka = ia ? (ia.paid ? 1000 + ia.days : ia.days) : 5000;
+      var kb = ib ? (ib.paid ? 1000 + ib.days : ib.days) : 5000;
+      return ka - kb;
+    });
+  };
 
   var html = '<div class="space-y">';
-  html += '<div class="card" style="text-align:center;">';
-  html += '<p class="muted" style="font-size:11px;text-transform:uppercase;margin:0 0 4px;">Total mensual comprometido</p>';
-  html += '<p class="mono" style="font-size:22px;margin:0;color:' + EXPENSE + ';">' + fmtMoney(totalDeudas + totalFijos + totalVariables) + '</p>';
-  html += '<p class="muted" style="font-size:11px;margin-top:4px;">' + fmtMoney(totalDeudas) + ' en deudas · ' + fmtMoney(totalFijos) + ' en fijos · ' + fmtMoney(totalVariables) + ' en variables</p></div>';
-
-  html += '<div class="card" id="debtNameBox"><div class="label" style="margin-bottom:10px;">Agregar deuda, gasto fijo o variable</div>';
-  html += '<div class="grid-3" style="margin-bottom:10px;gap:6px;">';
-  html += '<button class="type-btn" style="padding:10px 4px;font-size:12px;' + (df.type === 'deuda' ? ('background:' + GOLD + '26;border-color:' + GOLD + ';color:' + GOLD + ';') : '') + '" onclick="setDebtType(\'deuda\')">Deuda</button>';
-  html += '<button class="type-btn" style="padding:10px 4px;font-size:12px;' + (df.type === 'fijo' ? 'background:#5EB1F726;border-color:#5EB1F7;color:#5EB1F7;' : '') + '" onclick="setDebtType(\'fijo\')">Gasto fijo</button>';
-  html += '<button class="type-btn" style="padding:10px 4px;font-size:12px;' + (df.type === 'variable' ? 'background:' + VARIABLE_COLOR + '26;border-color:' + VARIABLE_COLOR + ';color:' + VARIABLE_COLOR + ';' : '') + '" onclick="setDebtType(\'variable\')">Variable</button></div>';
-  html += '<div style="margin-bottom:10px;"><input type="text" placeholder="Nombre (ej. Banco Integral, Internet, Gasolina)" value="' + escapeHtml(df.name) + '" oninput="setDebtName(this.value)"></div>';
-  html += '<div class="grid-2" style="margin-bottom:10px;">';
-  html += '<input type="number" inputmode="decimal" placeholder="' + (df.type === 'deuda' ? 'Cuota mensual' : (df.type === 'variable' ? 'Monto aprox.' : 'Monto mensual')) + '" value="' + escapeHtml(df.amount) + '" oninput="setDebtAmount(this.value)">';
-  html += '<input type="number" min="1" max="31" placeholder="Día de pago (opc.)" value="' + escapeHtml(df.day) + '" oninput="setDebtDay(this.value)"></div>';
-  if (df.type === 'deuda') {
-    html += '<div style="margin-bottom:10px;"><input type="number" inputmode="decimal" placeholder="Saldo pendiente total (opc.)" value="' + escapeHtml(df.balance) + '" oninput="setDebtBalance(this.value)"></div>';
+  html += '<div class="card">';
+  if (totalSaldo > 0) {
+    html += '<span class="label">Lo que debe en total</span>';
+    html += '<p class="mono" style="font-size:32px;margin:4px 0 12px;color:' + GOLD + ';">' + fmtMoney(totalSaldo) + '</p>';
   }
-  if (df.type === 'variable') {
-    html += '<p class="muted" style="font-size:11px;margin:-4px 0 10px;">Tip: si el nombre coincide con una categoría (Comida, Transporte, etc.), se compara automáticamente contra lo ya gastado ahí este mes.</p>';
-  }
-  html += '<div style="margin-bottom:12px;"><input type="text" placeholder="Notas (opcional)" value="' + escapeHtml(df.notes) + '" oninput="setDebtNotes(this.value)"></div>';
-  html += '<button class="btn btn-block" style="background:' + GOLD + ';color:#20140A;" onclick="submitDebt()">Agregar</button></div>';
+  html += '<div class="grid-2">';
+  html += '<div><span class="muted small">Paga al mes</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + EXPENSE + ';">' + fmtMoney(totalMensual) + '</p></div>';
+  html += '<div style="text-align:right;"><span class="muted small">Pagado este mes</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + INCOME + ';">' + fmtMoney(pagadoMes) + '</p></div>';
+  html += '</div></div>';
 
-  html += debtListHTML('Deudas', deudas, GOLD, false);
-  html += debtListHTML('Gastos fijos', fijos, '#5EB1F7', false);
-  html += debtListHTML('Gastos variables', variables, VARIABLE_COLOR, true);
+  if (state.showDebtForm) html += debtFormHTML();
+  else html += '<button class="btn btn-block btn-ghost" onclick="openDebtForm()" style="color:' + GOLD + ';border-color:' + GOLD + '66;">+ Agregar deuda o gasto fijo</button>';
+
+  if (state.debts.length === 0 && !state.showDebtForm) {
+    html += '<div class="card">' + emptyState('landmark', 'Agregue sus deudas y gastos fijos para ver cuándo toca pagar cada uno.') + '</div>';
+  }
+  html += debtListHTML('Deudas', sorted(deudas), GOLD);
+  html += debtListHTML('Gastos fijos', sorted(fijos), '#5EB1F7');
+  html += debtListHTML('Gastos variables', variables, '#B98CF0');
+  if (state.debts.length) html += '<p class="muted small" style="text-align:center;margin-top:12px;">Toque una deuda para registrar un pago, editarla o borrarla.</p>';
   html += '</div>';
   return html;
 }
 
+/* ================= Sheets ================= */
+function sheetHTML() {
+  var s = state.sheet;
+  if (!s) return '';
+  var body = '';
+  if (s.kind === 'tx') {
+    var tx = state.transactions.filter(function (t) { return t.id === s.id; })[0];
+    if (!tx) return '';
+    var isIngreso = tx.type === 'ingreso';
+    var m = METODOS.filter(function (x) { return x.id === tx.method; })[0] || METODOS[0];
+    body += '<p class="mono" style="font-size:28px;margin:0;text-align:center;color:' + (isIngreso ? INCOME : EXPENSE) + ';">' + (isIngreso ? '+' : '−') + fmtMoney(tx.amount) + '</p>';
+    body += '<p class="muted" style="text-align:center;margin:4px 0 14px;">' + escapeHtml(tx.category) + (tx.description ? ' · ' + escapeHtml(tx.description) : '') + '<br>' + dayLabelOf(tx.date) + ' · ' + m.label + '</p>';
+    body += '<button class="sheet-item" onclick="startEditTransaction(\'' + tx.id + '\')">' + icon('pencil', 18) + ' Editar</button>';
+    body += '<button class="sheet-item" style="color:' + EXPENSE + ';" onclick="deleteTransaction(\'' + tx.id + '\')">' + icon('trash', 18) + ' Borrar</button>';
+  } else if (s.kind === 'debt') {
+    var d = state.debts.filter(function (x) { return x.id === s.id; })[0];
+    if (!d) return '';
+    body += '<p style="font-size:18px;font-weight:700;margin:0 0 2px;text-align:center;">' + escapeHtml(d.name) + '</p>';
+    body += '<p class="muted" style="text-align:center;margin:0 0 14px;">' + fmtMoney(d.amount) + ' al mes' + (d.day ? ' · día ' + d.day : '') + (d.balance > 0 ? ' · debe ' + fmtMoney(d.balance) : '') + '</p>';
+    if (d.type !== 'variable') body += '<button class="sheet-item" style="color:' + GOLD + ';" onclick="openPay(\'' + d.id + '\')">' + icon('check', 18) + ' Registrar un pago</button>';
+    body += '<button class="sheet-item" onclick="startEditDebt(\'' + d.id + '\')">' + icon('pencil', 18) + ' Editar</button>';
+    body += '<button class="sheet-item" style="color:' + EXPENSE + ';" onclick="deleteDebt(\'' + d.id + '\')">' + icon('trash', 18) + ' Borrar</button>';
+  } else if (s.kind === 'pay') {
+    var pd = state.debts.filter(function (x) { return x.id === s.id; })[0];
+    if (!pd) return '';
+    var pf = state.payForm;
+    body += '<p style="font-size:18px;font-weight:700;margin:0 0 4px;text-align:center;">Pago de ' + escapeHtml(pd.name) + '</p>';
+    body += '<p class="muted small" style="text-align:center;margin:0 0 14px;">Se guarda como gasto de hoy' + (pd.type === 'deuda' && pd.balance != null ? ' y baja lo que debe' : '') + '.</p>';
+    body += '<div id="payBox" class="row" style="justify-content:center;gap:4px;margin-bottom:14px;"><span class="mono" style="font-size:28px;color:var(--muted);">$</span><input class="amount-input mono" type="number" inputmode="decimal" value="' + escapeHtml(pf.amount) + '" oninput="setPayAmount(this.value)" style="color:' + GOLD + ';"></div>';
+    body += '<div class="grid-3" style="margin-bottom:16px;">';
+    METODOS.forEach(function (m) {
+      var active = pf.method === m.id;
+      body += '<button class="method-btn" onclick="setPayMethod(\'' + m.id + '\')" style="' + (active ? ('border-color:' + m.color + ';background:' + m.color + '1A;color:' + m.color + ';') : '') + '">' + icon(m.icon, 18) + '<span>' + m.label + '</span></button>';
+    });
+    body += '</div>';
+    body += '<button class="btn btn-block" style="background:' + GOLD + ';color:#20140A;" onclick="submitPay()">Registrar pago</button>';
+  } else if (s.kind === 'menu') {
+    body += '<p style="font-size:17px;font-weight:700;margin:0 0 4px;">Copia de seguridad</p>';
+    body += '<p class="muted small" style="margin:0 0 10px;">Sus datos solo viven en este teléfono. Si se borra Chrome o cambia de teléfono, se pierden. Guarde una copia de vez en cuando (por ejemplo, cada quincena) y mándesela por WhatsApp o Drive.</p>';
+    body += '<button class="sheet-item" onclick="exportBackup()">' + icon('download', 18) + ' Guardar una copia</button>';
+    body += '<button class="sheet-item" onclick="pickBackup()">' + icon('upload', 18) + ' Restaurar desde una copia</button>';
+    body += '<input id="backupFile" type="file" accept="application/json,.json" style="display:none;" onchange="importBackup(this)">';
+  }
+  return '<div class="sheet-back" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="sheet-grip"></div>' + body + '</div></div>';
+}
+
 /* ================= Header + master render ================= */
 function headerHTML() {
-  var html = '<header class="header"><div class="header-inner">';
+  var html = (window.MONEYNES_DEMO ? '<div class="demo-banner">Vista previa con datos de ejemplo. No toca sus datos.</div>' : '');
+  html += '<header class="header"><div class="header-inner">';
   html += '<span class="logo-badge" style="font-weight:700;font-size:19px;">M</span>';
-  html += '<div><p class="app-title">MoneyNes</p><p class="app-sub">Control de gastos e ingresos</p></div></div></header>';
+  html += '<div style="flex:1;"><p class="app-title">MoneyNes</p><p class="app-sub">Sus gastos e ingresos por quincena</p></div>';
+  html += '<button class="icon-btn" onclick="openSheet(\'menu\')" aria-label="Copia de seguridad">' + icon('more', 18) + '</button>';
+  html += '</div></header>';
   return html;
 }
 
 function bottomNavHTML() {
   var tabs = [
-    { id: 'agregar', label: 'Agregar', icon: 'plus' },
     { id: 'resumen', label: 'Resumen', icon: 'dashboard' },
-    { id: 'graficas', label: 'Gráficas', icon: 'bars' },
-    { id: 'deudas', label: 'Deudas', icon: 'landmark' }
+    { id: 'agregar', label: 'Agregar', icon: 'plus' },
+    { id: 'deudas', label: 'Deudas', icon: 'landmark' },
+    { id: 'graficas', label: 'Gráficas', icon: 'bars' }
   ];
   var html = '<div class="bottom-nav-wrap"><nav class="nav">';
   tabs.forEach(function (t) {
-    html += '<button class="nav-btn' + (state.tab === t.id ? ' active' : '') + '" onclick="setTab(\'' + t.id + '\')">' + icon(t.icon, 19) + '<span>' + t.label + '</span></button>';
+    html += '<button class="nav-btn' + (state.tab === t.id ? ' active' : '') + '" onclick="setTab(\'' + t.id + '\')">' + icon(t.icon, 22) + '<span>' + t.label + '</span></button>';
   });
   html += '</nav></div>';
   return html;
+}
+
+function toastHTML() {
+  var t = state.toast;
+  if (!t) return '';
+  return '<div class="toast" role="status"><span>' + escapeHtml(t.text) + '</span>' + (t.undo ? '<button onclick="undoToast()">Deshacer</button>' : '') + '</div>';
 }
 
 function pageHTML() {
@@ -756,7 +1064,7 @@ function runAnimations() {
 
 function render() {
   var app = document.getElementById('app');
-  app.innerHTML = headerHTML() + '<main class="page-wrap">' + pageHTML() + '</main>' + bottomNavHTML();
+  app.innerHTML = headerHTML() + '<main class="page-wrap">' + pageHTML() + '</main>' + bottomNavHTML() + toastHTML() + sheetHTML();
   runAnimations();
 }
 
