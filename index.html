@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#0B1F1C" />
+<meta name="theme-color" content="#111111" />
 <link rel="icon" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,9 +13,11 @@
 <meta name="apple-mobile-web-app-title" content="MoneyNes" />
 <style>
   :root {
-    --bg:#0B1F1C; --card:#12302A; --card2:#0E2622; --border:#1F4A40;
+    --bg:#0B1F1C; --card:#12302A; --card2:#0E2622; --border:#1F4A40; --line:#16352E;
     --text:#EDEDE3; --muted:#8FB5A8; --muted2:#6E9488;
     --income:#2DD4A7; --expense:#FF6B6B; --gold:#F5A623;
+    --header-bg:rgba(11,31,28,.97); --gold-soft:rgba(245,166,35,.15); --gold-faint:rgba(245,166,35,.10);
+    --toast-bg:#EDEDE3; --toast-text:#0B1F1C; --toast-action:#0E7A5E;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -27,15 +29,15 @@
   .mono { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -.01em; }
   .font-display { font-weight: 700; }
   .page-wrap { max-width: 640px; margin: 0 auto; padding: 18px 16px 110px; }
-  .header { position: sticky; top: 0; z-index: 20; background: rgba(11,31,28,.97); border-bottom: 1px solid #16352E; }
+  .header { position: sticky; top: 0; z-index: 20; background: var(--header-bg); border-bottom: 1px solid var(--line); }
   .header-inner { max-width: 640px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
-  .logo-badge { width: 36px; height: 36px; border-radius: 10px; background: rgba(245,166,35,.15); color: var(--gold); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .logo-badge { width: 36px; height: 36px; border-radius: 10px; background: var(--gold-soft); color: var(--gold); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .app-title { font-weight: 700; font-size: 18px; line-height: 1.2; margin: 0; }
   .app-sub { font-size: 12px; color: var(--muted); line-height: 1.25; margin: 0; }
-  .bottom-nav-wrap { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: rgba(11,31,28,.97); backdrop-filter: blur(6px); border-top: 1px solid #16352E; padding-bottom: env(safe-area-inset-bottom); }
+  .bottom-nav-wrap { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: var(--header-bg); backdrop-filter: blur(6px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   .nav { max-width: 640px; margin: 0 auto; padding: 6px 8px; display: flex; gap: 4px; }
   .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; font-size: 12px; font-weight: 600; background: none; border: none; color: var(--muted2); cursor: pointer; }
-  .nav-btn.active { color: var(--gold); background: rgba(245,166,35,.10); }
+  .nav-btn.active { color: var(--gold); background: var(--gold-faint); }
   .space-y > * + * { margin-top: 16px; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -57,11 +59,11 @@
   .method-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; width: 100%; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1px solid var(--border); background: var(--card); color: var(--muted); border-radius: 999px; padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
-  .chip.on { background: rgba(245,166,35,.15); border-color: var(--gold); color: var(--gold); }
+  .chip.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
   .amount-input { font-size: 40px; background: transparent; border: none; outline: none; text-align: center; width: 200px; padding: 0; }
   .progress { height: 8px; border-radius: 999px; background: var(--card2); border: 1px solid var(--border); overflow: hidden; }
   .progress-fill { height: 100%; border-radius: 999px; transition: width .7s ease; }
-  .tx-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid #16352E; cursor: pointer; width: 100%; background: none; border-left: none; border-right: none; border-top: none; color: inherit; text-align: left; font: inherit; }
+  .tx-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); cursor: pointer; width: 100%; background: none; border-left: none; border-right: none; border-top: none; color: inherit; text-align: left; font: inherit; }
   .tx-row:last-child { border-bottom: none; }
   .badge-round { border-radius: 999px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 30px 0; text-align: center; color: var(--muted); }
@@ -75,11 +77,11 @@
   .sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
   .sheet { background: var(--card); border: 1px solid var(--border); border-bottom: none; border-radius: 20px 20px 0 0; width: 100%; max-width: 640px; padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); max-height: 88vh; overflow-y: auto; }
   .sheet-grip { width: 40px; height: 4px; border-radius: 4px; background: var(--border); margin: 0 auto 14px; }
-  .sheet-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 15px 6px; background: none; border: none; border-bottom: 1px solid #16352E; color: var(--text); font-size: 16px; cursor: pointer; text-align: left; }
+  .sheet-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 15px 6px; background: none; border: none; border-bottom: 1px solid var(--line); color: var(--text); font-size: 16px; cursor: pointer; text-align: left; }
   .sheet-item:last-child { border-bottom: none; }
-  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30; background: #EDEDE3; color: #0B1F1C; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.35); max-width: calc(100% - 32px); }
-  .toast button { background: none; border: none; color: #0E7A5E; font-weight: 800; font-size: 15px; cursor: pointer; padding: 4px 2px; }
-  .demo-banner { background: rgba(245,166,35,.15); color: var(--gold); text-align: center; font-size: 13px; font-weight: 600; padding: 8px 12px; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30; background: var(--toast-bg); color: var(--toast-text); border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.35); max-width: calc(100% - 32px); }
+  .toast button { background: none; border: none; color: var(--toast-action); font-weight: 800; font-size: 15px; cursor: pointer; padding: 4px 2px; }
+  .demo-banner { background: var(--gold-soft); color: var(--gold); text-align: center; font-size: 13px; font-weight: 600; padding: 8px 12px; }
   .shake { animation: shake .3s; }
   @keyframes shake { 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-4px)} 40%,60%{transform:translateX(4px)} }
   @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
@@ -110,8 +112,34 @@ var METODOS = [
   { id: 'tarjeta', label: 'Tarjeta', icon: 'card', color: '#5EB1F7' },
   { id: 'transferencia', label: 'Transferencia', icon: 'swap', color: '#B98CF0' }
 ];
-var PIE_COLORS = ['#F5A623','#FF6B6B','#2DD4A7','#5EB1F7','#B98CF0','#FF8FB1','#FFD166','#4ECDC4','#F4845F'];
-var INCOME = '#2DD4A7', EXPENSE = '#FF6B6B', GOLD = '#F5A623';
+var THEMES = {
+  carbon: { name: 'Carbón', bg:'#111111', card:'#1B1B1B', card2:'#151515', border:'#2E2E2E', line:'#242424', text:'#F2F0EB', muted:'#A3A09A', muted2:'#7A7772',
+            income:'#7FB59A', expense:'#E07A68', accent:'#D8C3A0', onAccent:'#1A1712', onColor:'#111111', blue:'#9DB4CC', purple:'#B8A9C9', pink:'#D9A3A3',
+            alertBg:'#2A1C1A', alertLine:'#4A2D28', alertTitle:'#F0A595', alertText:'#E6CFC9', toastBg:'#F2F0EB', toastText:'#111111', toastAction:'#4F7A3F',
+            pie:['#D8C3A0','#E07A68','#7FB59A','#9DB4CC','#B8A9C9','#C9A27E','#8C8C8C','#A7B89A','#D9A3A3'] },
+  tierra: { name: 'Marino y tierra', bg:'#131A26', card:'#1B2433', card2:'#172030', border:'#2B3647', line:'#222C3B', text:'#EEE9E0', muted:'#A2ABBA', muted2:'#7D8697',
+            income:'#7DB592', expense:'#D9806A', accent:'#C9A26B', onAccent:'#1A140C', onColor:'#131A26', blue:'#8FB0D6', purple:'#B3A3C9', pink:'#D7A0A8',
+            alertBg:'#2E1F22', alertLine:'#4D2F31', alertTitle:'#EFA08F', alertText:'#E8D0CA', toastBg:'#EEE9E0', toastText:'#131A26', toastAction:'#4E7A5C',
+            pie:['#C9A26B','#D9806A','#7DB592','#8FB0D6','#B3A3C9','#A8896B','#8C93A0','#9FB39A','#D7A0A8'] }
+};
+var THEME_DEFAULT = 'carbon';
+var T, PIE_COLORS, INCOME, EXPENSE, GOLD, CARD_COLOR, FIJO_COLOR, VAR_COLOR;
+function hexA(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
+function applyTheme(key) {
+  T = THEMES[key] || THEMES[THEME_DEFAULT];
+  INCOME = T.income; EXPENSE = T.expense; GOLD = T.accent; PIE_COLORS = T.pie;
+  CARD_COLOR = T.pink; FIJO_COLOR = T.blue; VAR_COLOR = T.purple;
+  METODOS[0].color = T.income; METODOS[1].color = T.blue; METODOS[2].color = T.purple;
+  var r = document.documentElement.style;
+  var vars = { bg: T.bg, card: T.card, card2: T.card2, border: T.border, line: T.line, text: T.text, muted: T.muted, muted2: T.muted2,
+    income: T.income, expense: T.expense, gold: T.accent, 'header-bg': hexA(T.bg, .97), 'gold-soft': hexA(T.accent, .15), 'gold-faint': hexA(T.accent, .10),
+    'toast-bg': T.toastBg, 'toast-text': T.toastText, 'toast-action': T.toastAction };
+  for (var k in vars) r.setProperty('--' + k, vars[k]);
+  var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', T.bg);
+}
+var THEME_KEY = 'moneynes_theme';
+applyTheme(loadLS(THEME_KEY, THEME_DEFAULT));
+function chooseTheme(key) { if (!THEMES[key]) return; saveLS(THEME_KEY, key); applyTheme(key); render(); }
 
 /* ================= Storage ================= */
 function loadLS(key, fallback) {
@@ -455,6 +483,7 @@ function submitPay() {
 
 /* ---- Backup ---- */
 function exportBackup() {
+  var fromReset = state.sheet && state.sheet.kind === 'reset';
   var data = { app: 'MoneyNes', version: 1, savedAt: new Date().toISOString(), transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts };
   var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
@@ -462,8 +491,25 @@ function exportBackup() {
   a.download = 'moneynes-respaldo-' + todayISO() + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-  state.sheet = null;
+  if (!fromReset) state.sheet = null;
   showToast('Copia guardada en Descargas');
+  render();
+}
+function openReset() { state.resetText = ''; state.sheet = { kind: 'reset' }; render(); }
+function setResetText(v) {
+  state.resetText = v;
+  var b = document.getElementById('resetBtn');
+  if (b) { var ok = v.trim().toUpperCase() === 'BORRAR'; b.disabled = !ok; b.style.opacity = ok ? '1' : '.45'; }
+}
+function resetAll() {
+  if ((state.resetText || '').trim().toUpperCase() !== 'BORRAR') return;
+  var before = { transactions: state.transactions, debts: state.debts, budgets: state.budgets, incomeGoals: state.incomeGoals };
+  state.transactions = []; state.debts = []; state.budgets = {}; state.incomeGoals = {};
+  state.sheet = null; state.resetText = '';
+  persistAll();
+  showToast('Se borraron todos los datos', function () {
+    state.transactions = before.transactions; state.debts = before.debts; state.budgets = before.budgets; state.incomeGoals = before.incomeGoals;
+  });
   render();
 }
 function pickBackup() { var el = document.getElementById('backupFile'); if (el) el.click(); }
@@ -648,8 +694,8 @@ function renderAgregar() {
   var html = '<div class="space-y">';
   if (f.editId) html += '<div class="between"><span class="label" style="color:' + GOLD + ';">Editando movimiento</span><button class="link-btn" onclick="cancelEditTransaction()">Cancelar</button></div>';
   html += '<div class="grid-2">';
-  html += '<button class="type-btn" style="' + (f.type === 'gasto' ? ('background:' + EXPENSE + ';color:#20100F;border-color:' + EXPENSE + ';') : '') + '" onclick="setFormType(\'gasto\')">' + icon('trendDown', 17) + ' Gasto</button>';
-  html += '<button class="type-btn" style="' + (f.type === 'ingreso' ? ('background:' + INCOME + ';color:#07231C;border-color:' + INCOME + ';') : '') + '" onclick="setFormType(\'ingreso\')">' + icon('trendUp', 17) + ' Ingreso</button>';
+  html += '<button class="type-btn" style="' + (f.type === 'gasto' ? ('background:' + EXPENSE + ';color:' + T.onColor + ';border-color:' + EXPENSE + ';') : '') + '" onclick="setFormType(\'gasto\')">' + icon('trendDown', 17) + ' Gasto</button>';
+  html += '<button class="type-btn" style="' + (f.type === 'ingreso' ? ('background:' + INCOME + ';color:' + T.onColor + ';border-color:' + INCOME + ';') : '') + '" onclick="setFormType(\'ingreso\')">' + icon('trendUp', 17) + ' Ingreso</button>';
   html += '</div>';
 
   html += '<div class="card" id="amountBox" style="text-align:center;padding:20px 16px;">';
@@ -677,7 +723,7 @@ function renderAgregar() {
   html += '<div><div class="label" style="margin-bottom:6px;">Nota (opcional)</div><input type="text" placeholder="Ej. Almuerzo" value="' + escapeHtml(f.desc) + '" oninput="setFormDesc(this.value)"></div>';
   html += '</div>';
 
-  html += '<button class="btn btn-block" onclick="submitTransaction()" style="background:' + accent + ';color:#0B1F1C;">' + (f.editId ? 'Guardar cambios' : ('Agregar ' + (isIngreso ? 'ingreso' : 'gasto'))) + '</button>';
+  html += '<button class="btn btn-block" onclick="submitTransaction()" style="background:' + accent + ';color:' + T.onColor + ';">' + (f.editId ? 'Guardar cambios' : ('Agregar ' + (isIngreso ? 'ingreso' : 'gasto'))) + '</button>';
 
   if (!f.editId) {
     html += '<div class="card"><div class="between"><span class="label">Últimos de este mes</span>' + (recent.length ? '<button class="link-btn" onclick="setTab(\'resumen\')">Ver todos</button>' : '') + '</div>';
@@ -725,12 +771,12 @@ function renderResumen() {
     var soon = dueSoon();
     if (soon.length) {
       var soonTotal = soon.reduce(function (s, x) { return s + Number(toPay(x.d)); }, 0);
-      html += '<div class="card" style="border-color:' + EXPENSE + '88;background:#3A1E22;">';
-      html += '<div class="row" style="gap:8px;color:#FF9B9B;font-weight:700;font-size:15px;">' + icon('alert', 18) + '<span>' + (soon.length === 1 ? 'Tiene un pago por vencer' : 'Tiene ' + soon.length + ' pagos por vencer') + '</span></div>';
-      html += '<p class="small" style="margin:4px 0 6px;color:#F3C9C9;">' + fmtMoney(soonTotal) + ' en los próximos ' + ALERT_DAYS + ' días</p>';
+      html += '<div class="card" style="border-color:' + EXPENSE + '88;background:' + T.alertBg + ';">';
+      html += '<div class="row" style="gap:8px;color:' + T.alertTitle + ';font-weight:700;font-size:15px;">' + icon('alert', 18) + '<span>' + (soon.length === 1 ? 'Tiene un pago por vencer' : 'Tiene ' + soon.length + ' pagos por vencer') + '</span></div>';
+      html += '<p class="small" style="margin:4px 0 6px;color:' + T.alertText + ';">' + fmtMoney(soonTotal) + ' en los próximos ' + ALERT_DAYS + ' días</p>';
       soon.forEach(function (x) {
-        html += '<div class="between" style="padding:10px 0;border-top:1px solid #5C2E2E;"><div style="min-width:0;"><p class="truncate" style="margin:0 0 3px;font-weight:700;">' + escapeHtml(x.d.name) + ' · <span class="mono">' + fmtMoney(toPay(x.d)) + '</span></p>' + dueTextHTML(x.info) + '</div>';
-        html += '<button class="chip" style="color:#20140A;background:' + GOLD + ';border-color:' + GOLD + ';flex-shrink:0;" onclick="openPay(\'' + x.d.id + '\')">Pagar</button></div>';
+        html += '<div class="between" style="padding:10px 0;border-top:1px solid ' + T.alertLine + ';"><div style="min-width:0;"><p class="truncate" style="margin:0 0 3px;font-weight:700;">' + escapeHtml(x.d.name) + ' · <span class="mono">' + fmtMoney(toPay(x.d)) + '</span></p>' + dueTextHTML(x.info) + '</div>';
+        html += '<button class="chip" style="color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';flex-shrink:0;" onclick="openPay(\'' + x.d.id + '\')">Pagar</button></div>';
       });
       html += '</div>';
     }
@@ -760,11 +806,11 @@ function renderResumen() {
     html += progressBarHTML(gastos / ideal, 10);
     html += restante >= 0
       ? '<p class="small" style="margin:8px 0 0;color:' + INCOME + ';">Le quedan ' + fmtMoney(restante) + ' para gastar</p>'
-      : '<p class="small" style="margin:8px 0 0;color:#FF9B9B;">Se pasó por ' + fmtMoney(-restante) + '</p>';
+      : '<p class="small" style="margin:8px 0 0;color:' + EXPENSE + ';">Se pasó por ' + fmtMoney(-restante) + '</p>';
   } else {
     html += '<button class="link-btn" onclick="startEditBudget()">+ Poner cuánto quiere gastar este mes</button>';
   }
-  html += '<div style="border-top:1px solid #16352E;margin:14px 0;"></div>';
+  html += '<div style="border-top:1px solid var(--line);margin:14px 0;"></div>';
   html += '<div class="between"><span class="label">Meta de ingresos</span>';
   if (!state.editingIncomeGoal) html += '<button class="icon-btn" style="width:36px;height:36px;" onclick="startEditIncomeGoal()" aria-label="Cambiar meta">' + icon('pencil', 15) + '</button>';
   html += '</div>';
@@ -915,7 +961,6 @@ function debtCardHTML(d, accent) {
   return html;
 }
 
-var CARD_COLOR = '#FF8FB1';
 function debtListHTML(title, items, accent) {
   if (items.length === 0) return '';
   var isCards = items[0].type === 'tarjeta';
@@ -928,13 +973,13 @@ function debtListHTML(title, items, accent) {
 
 function debtFormHTML() {
   var df = state.debtForm;
-  var VARIABLE_COLOR = '#B98CF0';
+  var VARIABLE_COLOR = VAR_COLOR;
   var html = '<div class="card" id="debtNameBox" style="border-color:' + GOLD + '66;">';
   html += '<div class="between" style="margin-bottom:12px;"><span class="label" style="color:' + GOLD + ';">' + (df.editId ? 'Editar' : 'Agregar') + '</span><button class="link-btn" style="padding:0;" onclick="closeDebtForm()">Cancelar</button></div>';
   html += '<div class="grid-2" style="margin-bottom:12px;gap:6px;">';
   html += '<button class="type-btn" style="padding:11px 4px;font-size:14px;' + (df.type === 'tarjeta' ? ('background:' + CARD_COLOR + '26;border-color:' + CARD_COLOR + ';color:' + CARD_COLOR + ';') : '') + '" onclick="setDebtType(\'tarjeta\')">Tarjeta de crédito</button>';
   html += '<button class="type-btn" style="padding:11px 4px;font-size:14px;' + (df.type === 'deuda' ? ('background:' + GOLD + '26;border-color:' + GOLD + ';color:' + GOLD + ';') : '') + '" onclick="setDebtType(\'deuda\')">Deuda</button>';
-  html += '<button class="type-btn" style="padding:11px 4px;font-size:14px;' + (df.type === 'fijo' ? 'background:#5EB1F726;border-color:#5EB1F7;color:#5EB1F7;' : '') + '" onclick="setDebtType(\'fijo\')">Gasto fijo</button>';
+  html += '<button class="type-btn" style="padding:11px 4px;font-size:14px;' + (df.type === 'fijo' ? 'background:' + FIJO_COLOR + '26;border-color:' + FIJO_COLOR + ';color:' + FIJO_COLOR + ';' : '') + '" onclick="setDebtType(\'fijo\')">Gasto fijo</button>';
   html += '<button class="type-btn" style="padding:11px 4px;font-size:14px;' + (df.type === 'variable' ? 'background:' + VARIABLE_COLOR + '26;border-color:' + VARIABLE_COLOR + ';color:' + VARIABLE_COLOR + ';' : '') + '" onclick="setDebtType(\'variable\')">Variable</button></div>';
   html += '<div style="margin-bottom:10px;"><input id="debtNameInput" type="text" placeholder="' + (df.type === 'tarjeta' ? 'Nombre (ej. Niu, Fedecrédito)' : 'Nombre (ej. Préstamo, Internet, Gasolina)') + '" value="' + escapeHtml(df.name) + '" oninput="setDebtName(this.value)"></div>';
   if (df.type === 'tarjeta') {
@@ -955,7 +1000,7 @@ function debtFormHTML() {
   }
   }
   html += '<div style="margin-bottom:12px;"><input type="text" placeholder="Notas (opcional)" value="' + escapeHtml(df.notes) + '" oninput="setDebtNotes(this.value)"></div>';
-  html += '<button class="btn btn-block" style="background:' + GOLD + ';color:#20140A;" onclick="submitDebt()">' + (df.editId ? 'Guardar cambios' : 'Agregar') + '</button></div>';
+  html += '<button class="btn btn-block" style="background:' + GOLD + ';color:' + T.onAccent + ';" onclick="submitDebt()">' + (df.editId ? 'Guardar cambios' : 'Agregar') + '</button></div>';
   return html;
 }
 
@@ -996,8 +1041,8 @@ function renderDeudas() {
   }
   html += debtListHTML('Tarjetas de crédito', sorted(tarjetas), CARD_COLOR);
   html += debtListHTML('Deudas', sorted(deudas), GOLD);
-  html += debtListHTML('Gastos fijos', sorted(fijos), '#5EB1F7');
-  html += debtListHTML('Gastos variables', variables, '#B98CF0');
+  html += debtListHTML('Gastos fijos', sorted(fijos), FIJO_COLOR);
+  html += debtListHTML('Gastos variables', variables, VAR_COLOR);
   if (state.debts.length) html += '<p class="muted small" style="text-align:center;margin-top:12px;">Toque una para registrar un pago, editarla o borrarla.</p>';
   html += '</div>';
   return html;
@@ -1040,13 +1085,29 @@ function sheetHTML() {
       body += '<button class="method-btn" onclick="setPayMethod(\'' + m.id + '\')" style="' + (active ? ('border-color:' + m.color + ';background:' + m.color + '1A;color:' + m.color + ';') : '') + '">' + icon(m.icon, 18) + '<span>' + m.label + '</span></button>';
     });
     body += '</div>';
-    body += '<button class="btn btn-block" style="background:' + GOLD + ';color:#20140A;" onclick="submitPay()">Registrar pago</button>';
+    body += '<button class="btn btn-block" style="background:' + GOLD + ';color:' + T.onAccent + ';" onclick="submitPay()">Registrar pago</button>';
   } else if (s.kind === 'menu') {
+    body += '<p style="font-size:17px;font-weight:700;margin:0 0 10px;">Colores</p><div class="grid-2" style="margin-bottom:18px;">';
+    ['carbon', 'tierra'].forEach(function (k) {
+      var th = THEMES[k], on = T === th;
+      body += '<button class="type-btn" style="justify-content:flex-start;' + (on ? 'border-color:' + GOLD + ';color:' + GOLD + ';background:' + GOLD + '1A;' : '') + '" onclick="chooseTheme(\'' + k + '\')"><span style="width:20px;height:20px;border-radius:50%;background:' + th.bg + ';border:3px solid ' + th.accent + ';flex-shrink:0;"></span>' + th.name + '</button>';
+    });
+    body += '</div>';
     body += '<p style="font-size:17px;font-weight:700;margin:0 0 4px;">Copia de seguridad</p>';
     body += '<p class="muted small" style="margin:0 0 10px;">Sus datos solo viven en este teléfono. Si se borra Chrome o cambia de teléfono, se pierden. Guarde una copia de vez en cuando (por ejemplo, cada quincena) y mándesela por WhatsApp o Drive.</p>';
     body += '<button class="sheet-item" onclick="exportBackup()">' + icon('download', 18) + ' Guardar una copia</button>';
     body += '<button class="sheet-item" onclick="pickBackup()">' + icon('upload', 18) + ' Restaurar desde una copia</button>';
     body += '<input id="backupFile" type="file" accept="application/json,.json" style="display:none;" onchange="importBackup(this)">';
+    body += '<button class="sheet-item" style="color:' + EXPENSE + ';margin-top:6px;" onclick="openReset()">' + icon('trash', 18) + ' Empezar de cero</button>';
+  } else if (s.kind === 'reset') {
+    var n = state.transactions.length, nd = state.debts.length;
+    body += '<p style="font-size:18px;font-weight:700;margin:0 0 6px;color:' + EXPENSE + ';">Empezar de cero</p>';
+    body += '<p class="small" style="margin:0 0 12px;">Se borran sus ' + n + ' movimientos, ' + nd + ' tarjetas, deudas y gastos fijos, y sus presupuestos y metas. Después de unos segundos ya no se puede recuperar, salvo con una copia.</p>';
+    body += '<button class="btn btn-block btn-ghost" style="margin-bottom:14px;" onclick="exportBackup()">' + 'Guardar una copia antes' + '</button>';
+    body += '<div class="label" style="margin-bottom:6px;">Escriba BORRAR para confirmar</div>';
+    body += '<input type="text" autocapitalize="characters" autocomplete="off" placeholder="BORRAR" value="' + escapeHtml(state.resetText || '') + '" oninput="setResetText(this.value)" style="margin-bottom:12px;">';
+    var ready = (state.resetText || '').trim().toUpperCase() === 'BORRAR';
+    body += '<button id="resetBtn" class="btn btn-block" style="background:' + EXPENSE + ';color:' + T.onColor + ';opacity:' + (ready ? '1' : '.45') + ';"' + (ready ? '' : ' disabled') + ' onclick="resetAll()">Borrar todo</button>';
   }
   return '<div class="sheet-back" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="sheet-grip"></div>' + body + '</div></div>';
 }
