@@ -171,7 +171,8 @@ var FIREBASE_CONFIG = {
   messagingSenderId: "1029966726031",
   appId: "1:1029966726031:web:abd84f79804262317901fa"
 };
-var cloud = { on: false, user: null, ready: false, unsub: null, timer: null, error: '' };
+var cloud = { on: false, user: null, ready: false, unsub: null, timer: null, error: '', authKnown: false, failed: false };
+function gateActive() { return !!FIREBASE_CONFIG && !window.MONEYNES_DEMO && !cloud.failed && !(cloud.user && cloud.ready); }
 function loadScript(src) {
   return new Promise(function (res, rej) { var el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
 }
@@ -192,7 +193,7 @@ function initCloud() {
       firebase.auth().onAuthStateChanged(onCloudUser);
       render();
     })
-    .catch(function (e) { console.error('Nube', e); cloud.error = 'No se pudo cargar la nube'; });
+    .catch(function (e) { console.error('Nube', e); cloud.error = 'No se pudo cargar la nube'; cloud.failed = true; showToast('Sin conexión: está usando los datos de este teléfono'); render(); });
 }
 function cloudSignIn() {
   var prov = new firebase.auth.GoogleAuthProvider();
@@ -208,7 +209,7 @@ function cloudSignIn() {
 function cloudSignOut() { firebase.auth().signOut(); state.sheet = null; showToast('Salió de su cuenta. Sus datos siguen en este teléfono.'); render(); }
 function onCloudUser(u) {
   if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
-  cloud.user = u; cloud.ready = false; render();
+  cloud.user = u; cloud.ready = false; cloud.authKnown = true; render();
   if (!u) return;
   cloudDoc().get().then(function (doc) {
     if (!loadLS('moneynes_copia_antes_de_nube', null)) {
@@ -1318,8 +1319,30 @@ function runAnimations() {
   }
 }
 
+function loginHTML() {
+  var hasLocal = state.transactions.length > 0 || state.debts.length > 0;
+  var html = '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;text-align:center;">';
+  html += '<img src="icon-192.png" alt="" width="96" height="96" style="border-radius:24px;margin-bottom:18px;">';
+  html += '<p class="font-display" style="font-size:28px;margin:0 0 6px;">MoneyNes</p>';
+  html += '<p class="muted" style="margin:0 0 28px;">Sus gastos e ingresos por quincena</p>';
+  if (!cloud.authKnown) {
+    html += '<p class="muted">Cargando…</p>';
+  } else if (!cloud.user) {
+    html += '<button class="btn btn-block" style="max-width:340px;background:' + GOLD + ';color:' + T.onAccent + ';" onclick="cloudSignIn()">Entrar con Google</button>';
+    html += '<p class="muted small" style="max-width:320px;margin:14px 0 0;">Sus datos quedan guardados en su cuenta. Solo usted los puede ver.</p>';
+    if (hasLocal && !loadLS('moneynes_copia_antes_de_nube', null)) {
+      html += '<button class="link-btn" style="margin-top:18px;" onclick="exportBackup()">Guardar una copia de este teléfono antes de entrar</button>';
+    }
+  } else {
+    html += '<p class="muted">Cargando sus datos…</p>';
+  }
+  html += '</div>';
+  return html;
+}
+
 function render() {
   var app = document.getElementById('app');
+  if (gateActive()) { app.innerHTML = loginHTML() + toastHTML(); return; }
   app.innerHTML = headerHTML() + '<main class="page-wrap">' + pageHTML() + '</main>' + bottomNavHTML() + toastHTML() + sheetHTML();
   runAnimations();
 }
