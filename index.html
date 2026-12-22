@@ -124,6 +124,17 @@
   @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
   .shake { animation: shake .3s; }
   @keyframes shake { 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-4px)} 40%,60%{transform:translateX(4px)} }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } 35% { box-shadow: 0 0 0 4px var(--chip-bg), 0 6px 18px rgba(0,0,0,.18); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
+  @keyframes barpop { 0% { transform: scaleY(.6); } 55% { transform: scaleY(1.12); } 100% { transform: scaleY(1); } }
+  @keyframes slidein { from { opacity: 0; transform: translateX(var(--slide-from, 24px)); } to { opacity: 1; transform: none; } }
+  @keyframes cardpulse { 0% { transform: scale(1); } 35% { transform: scale(1.03); } 100% { transform: scale(1); } }
+  .rtrack.sel.lit { animation: glow .7s ease-out; }
+  .rtrack.sel.lit .rbar { transform-origin: bottom; animation: barpop .45s cubic-bezier(.3,1.5,.5,1); }
+  .slide-in { animation: slidein .32s cubic-bezier(.2,.8,.2,1) both; }
+  .blocks span.pop { animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
+  .card-pulse { animation: cardpulse .45s ease-out; }
+  .fly-coin { position: fixed; z-index: 9999; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; color: #6b4a00; background: radial-gradient(circle at 35% 30%, #fff3b0, #f2c94c 55%, #c99a1d); box-shadow: 0 4px 12px rgba(0,0,0,.25), inset 0 -2px 0 rgba(0,0,0,.15); pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
 </style>
 </head>
@@ -642,9 +653,39 @@ function submitPay() {
 function savedTotal() { return (state.savings.entries || []).reduce(function (t, e) { return t + Number(e.amount); }, 0); }
 function setSaveAmt(v) { state.saveAmt = v; }
 function pickSaveAmt(v) { state.saveAmt = String(v); render(); }
+function reduceMotion() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+var pendingCoin = null;
+var prevBlocksOn = null;
+var lastRDaySeen = null;
+var pendingSlide = 0;
+function flyCoins(fromRect, toEl, count) {
+  if (!fromRect || !toEl || reduceMotion() || !document.body.animate) return;
+  var to = toEl.getBoundingClientRect();
+  var tx = to.left + to.width / 2 - 17, ty = Math.max(16, to.top + 40);
+  var fx = fromRect.left + fromRect.width / 2 - 17, fy = fromRect.top + fromRect.height / 2 - 17;
+  for (var i = 0; i < count; i++) {
+    (function (k) {
+      var c = document.createElement('div');
+      c.className = 'fly-coin'; c.textContent = '$';
+      c.style.left = fx + 'px'; c.style.top = fy + 'px';
+      document.body.appendChild(c);
+      var dx = tx - fx, dy = ty - fy, lift = Math.min(-60, dy * 0.5) - k * 14;
+      var a = c.animate([
+        { transform: 'translate(0,0) scale(.6)', opacity: 0 },
+        { transform: 'translate(' + (dx * 0.45 + (k - 1) * 18) + 'px,' + (dy * 0.45 + lift) + 'px) scale(1.1)', opacity: 1, offset: 0.45 },
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.5)', opacity: 0.9 }
+      ], { duration: 720 + k * 90, delay: k * 70, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+      a.onfinish = function () {
+        if (c.parentNode) c.parentNode.removeChild(c);
+        if (k === count - 1) { toEl.classList.remove('card-pulse'); void toEl.offsetWidth; toEl.classList.add('card-pulse'); }
+      };
+    })(i);
+  }
+}
 function addSaving(sign) {
   var amt = parseFloat(state.saveAmt);
   if (!(amt > 0)) { flashError('saveBox'); return; }
+  if (sign > 0) { var bt = document.getElementById('apartarBtn'); pendingCoin = bt ? bt.getBoundingClientRect() : null; }
   var e = { id: uid(), date: todayISO(), amount: sign * amt };
   state.savings.entries = (state.savings.entries || []).concat([e]);
   state.saveAmt = '';
@@ -1010,10 +1051,10 @@ function renderInicio() {
   var days = []; for (var d = r.from; d <= Math.min(r.to, now.getDate()); d++) days.push(sumBy(qtx.filter(function (t) { return t.type === 'gasto' && parseInt(t.date.split('-')[2], 10) === d; })));
   html += '<div class="grid-2">';
   html += '<button class="tile" style="background:var(--blue);color:var(--blue-ink);" onclick="setTab(\'resumen\')"><div class="between"><span class="t">Gastos del mes</span>' + icon('outArrow', 16) + '</div>';
-  html += '<span class="v">' + fmtMoney(gasMes) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;">' + (budget > 0 ? Math.round(gasMes / budget * 100) + '% del presupuesto' : 'Este mes') + '</span>';
+  html += '<span class="v animated-num" data-anim-key="gasMes" data-anim-target="' + gasMes + '">' + fmtMoney(animState.gasMes !== undefined ? animState.gasMes : gasMes) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;">' + (budget > 0 ? Math.round(gasMes / budget * 100) + '% del presupuesto' : 'Este mes') + '</span>';
   html += '<div style="margin-top:auto;padding-top:10px;">' + sparklineSVG(days.length > 1 ? days : [0, days[0] || 0], T.bar) + '</div></button>';
   html += '<button class="tile" style="background:var(--peach);color:var(--peach-ink);" onclick="setTab(\'ahorro\')"><div class="between"><span class="t">Ahorro</span>' + icon('outArrow', 16) + '</div>';
-  html += '<span class="v">' + fmtMoney(saved) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;" class="truncate">' + (state.savings.name ? escapeHtml(state.savings.name) : 'Ponga una meta') + '</span>';
+  html += '<span class="v animated-num" data-anim-key="savedTile" data-anim-target="' + saved + '">' + fmtMoney(animState.savedTile !== undefined ? animState.savedTile : saved) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;" class="truncate">' + (state.savings.name ? escapeHtml(state.savings.name) : 'Ponga una meta') + '</span>';
   html += '<div style="margin-top:auto;padding-top:10px;display:flex;align-items:center;gap:8px;"><span class="pillsel" style="padding:4px 10px;">' + (target > 0 ? Math.min(100, Math.round(saved / target * 100)) + '%' : 'Meta') + '</span><span style="margin-left:auto;opacity:.9;">' + icon('target', 30) + '</span></div></button>';
   html += '</div>';
 
@@ -1027,7 +1068,7 @@ function renderInicio() {
   return html;
 }
 
-function setRq(q) { state.rq = q; state.rDay = null; render(); }
+function setRq(q) { state.rq = q; state.rDay = null; lastRDaySeen = null; render(); }
 function setRDay(d) { state.rDay = d; render(); }
 function rhythmHTML(year, month) {
   var now = new Date();
@@ -1051,7 +1092,10 @@ function rhythmHTML(year, month) {
   var html = '<div class="soft" style="background:var(--blue);color:var(--blue-ink);">';
   html += '<div class="between"><span style="font-size:12px;font-weight:800;letter-spacing:.08em;">SU RITMO DIARIO</span><span style="opacity:.8;">' + icon('bars', 16) + '</span></div>';
   html += '<p style="margin:10px 0 0;font-size:14px;font-weight:600;">' + (isToday ? 'Hoy' : (['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][selDate.getDay()] + ' ' + sel + ' ' + MESES[month - 1].slice(0, 3).toLowerCase())) + '</p>';
-  html += '<p class="big" style="margin:2px 0 2px;">' + fmtMoney(selV) + '</p>';
+  var dayChanged = lastRDaySeen !== null && lastRDaySeen !== sel;
+  if (dayChanged) pendingSlide = sel > lastRDaySeen ? 1 : -1;
+  lastRDaySeen = sel;
+  html += '<p class="big animated-num" data-anim-key="rday" data-anim-target="' + selV + '" style="margin:2px 0 2px;">' + fmtMoney(animState.rday !== undefined ? animState.rday : selV) + '</p>';
   html += '<p style="margin:0;font-size:13px;font-weight:600;opacity:.8;">' + selTx.length + (selTx.length === 1 ? ' gasto' : ' gastos') + (monthG > 0 ? ' · ' + Math.round(selV / monthG * 100) + '% del mes' : '') + '</p>';
   html += '<div class="rhythm">';
   vals.forEach(function (v, i) {
@@ -1061,7 +1105,7 @@ function rhythmHTML(year, month) {
     var color = v === 0 ? 'var(--chip-bg)' : (v >= avg ? 'var(--bar)' : 'var(--bar-soft)');
     var wd = LETRAS[new Date(year, month - 1, d).getDay()];
     html += '<button class="rcol" onclick="setRDay(' + d + ')" aria-label="Día ' + d + '"' + (future ? ' style="opacity:.35;"' : '') + '>';
-    html += '<span class="rtrack' + (isSel ? ' sel' : '') + '"><span class="rbar' + (animate ? ' grow' : '') + '" style="height:' + h + '%;background:' + color + ';animation-delay:' + (i * 0.03) + 's;"></span></span>';
+    html += '<span class="rtrack' + (isSel ? ' sel' + (dayChanged ? ' lit' : '') : '') + '"><span class="rbar' + (animate ? ' grow' : '') + '" style="height:' + h + '%;background:' + color + ';animation-delay:' + (i * 0.03) + 's;"></span></span>';
     html += (vals.length <= 8 ? '<span style="font-size:10px;font-weight:700;opacity:.7;">' + wd + '</span>' : '') + '<span class="rday' + (isSel ? ' sel' : '') + '">' + d + '</span></button>';
   });
   html += '</div>';
@@ -1069,7 +1113,8 @@ function rhythmHTML(year, month) {
   html += '<span style="font-size:13px;font-weight:700;">Quincena ' + q + ' · ' + r.from + ' al ' + r.to + ' ' + MESES[month - 1].slice(0, 3).toLowerCase() + '</span>';
   html += '<button class="icon-btn" style="width:36px;height:36px;background:var(--chip-bg);border:none;color:inherit;" onclick="setRq(' + (q === 1 ? 2 : 1) + ')" aria-label="Otra quincena">' + icon('chevRight', 16) + '</button></div>';
   html += '</div>';
-  html += '<div><p class="sec-title" style="margin-bottom:4px;">' + (isToday ? 'Gastos de hoy' : 'Gastos del ' + sel + ' ' + MESES[month - 1].slice(0, 3).toLowerCase()) + '</p>';
+  var slideAttr = dayChanged && !reduceMotion() ? ' class="slide-in" style="--slide-from:' + (pendingSlide * 28) + 'px;"' : '';
+  html += '<div' + slideAttr + '><p class="sec-title" style="margin-bottom:4px;">' + (isToday ? 'Gastos de hoy' : 'Gastos del ' + sel + ' ' + MESES[month - 1].slice(0, 3).toLowerCase()) + '</p>';
   html += selTx.length ? '<div class="card" style="padding:6px 14px;">' + selTx.map(txRowHTML).join('') + '</div>' : '<p class="muted small" style="margin:4px 0 0;">No hay gastos ese día.</p>';
   html += '</div>';
   return html;
@@ -1345,13 +1390,14 @@ function renderAhorro() {
     html += '<p style="margin:8px 0 18px;font-size:14px;opacity:.85;">Por ejemplo, un fondo para emergencias. Aquí ve cuánto lleva y cuánto le falta.</p>';
     html += '<button class="btn btn-pill" style="padding:13px 22px;" onclick="openGoalForm()">Poner mi meta</button></div>';
   } else {
-    html += '<div class="soft" style="background:var(--peach);color:var(--peach-ink);">';
+    html += '<div class="soft" id="goalCard" style="background:var(--peach);color:var(--peach-ink);">';
     html += '<div class="between"><span style="font-size:12px;font-weight:800;letter-spacing:.08em;">SU META</span><button class="icon-btn" style="width:34px;height:34px;background:var(--chip-bg);border:none;color:inherit;" onclick="openGoalForm()" aria-label="Cambiar meta">' + icon('pencil', 14) + '</button></div>';
     html += '<p style="margin:6px 0 0;font-size:18px;font-weight:800;">' + escapeHtml(sv.name) + '</p>';
     html += '<p class="big animated-num" data-anim-key="saved" data-anim-target="' + saved + '" style="margin:4px 0 0;">' + fmtMoney(animState.saved !== undefined ? animState.saved : saved) + '</p>';
     html += '<p style="margin:0;font-size:14px;font-weight:600;opacity:.8;">de ' + fmtMoney(target) + '</p>';
     html += '<div class="blocks">';
-    for (var i = 0; i < 10; i++) html += '<span' + (pct >= (i + 1) * 10 - 5 ? ' class="on"' : '') + '></span>';
+    var onCount = 0; for (var i = 0; i < 10; i++) { var isOn = pct >= (i + 1) * 10 - 5; if (isOn) onCount++; html += '<span' + (isOn ? ' class="on' + (prevBlocksOn !== null && i >= prevBlocksOn ? ' pop" style="animation-delay:' + (0.75 + (i - prevBlocksOn) * 0.08) + 's' : '') + '"' : '') + '></span>'; }
+    prevBlocksOn = onCount;
     html += '</div>';
     html += '<div class="between" style="font-size:14px;font-weight:700;"><span>' + Math.round(pct) + '% ahorrado</span><span>' + (saved >= target ? '¡Meta cumplida!' : fmtMoney(target - saved) + ' para llegar') + '</span></div></div>';
   }
@@ -1359,7 +1405,7 @@ function renderAhorro() {
   html += '<div class="row" style="gap:4px;margin-bottom:12px;"><span class="mono" style="font-size:28px;color:var(--muted);">$</span><input class="amount-input mono" style="text-align:left;width:100%;font-size:34px;color:var(--text);" type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(state.saveAmt) + '" oninput="setSaveAmt(this.value)"></div>';
   html += '<div class="chips" style="margin-bottom:14px;">';
   [10, 25, 50, 100].forEach(function (v) { html += '<button class="chip' + (Number(state.saveAmt) === v ? ' on' : '') + '" onclick="pickSaveAmt(' + v + ')">$' + v + '</button>'; });
-  html += '</div><div class="grid-2"><button class="btn btn-ghost" onclick="addSaving(-1)">Sacar</button><button class="btn btn-pill" onclick="addSaving(1)">Apartar</button></div>';
+  html += '</div><div class="grid-2"><button class="btn btn-ghost" onclick="addSaving(-1)">Sacar</button><button class="btn btn-pill" id="apartarBtn" onclick="addSaving(1)">Apartar</button></div>';
   html += '<p class="muted small" style="margin:10px 0 0;">Esto solo lleva la cuenta de lo que guarda. No cuenta como gasto.</p></div>';
   var ents = (sv.entries || []).slice().reverse();
   if (ents.length) {
@@ -1579,7 +1625,7 @@ function runAnimations() {
       var key = el.getAttribute('data-anim-key');
       var target = parseFloat(el.getAttribute('data-anim-target'));
       var start = animState[key] !== undefined ? animState[key] : target;
-      if (start === target) { animState[key] = target; return; }
+      if (start === target || reduceMotion()) { animState[key] = target; el.textContent = fmtMoney(target); return; }
       var startTime = performance.now();
       var duration = 650;
       function tick(now) {
@@ -1622,6 +1668,7 @@ function render() {
   var enter = state.tab !== lastRenderedTab; lastRenderedTab = state.tab;
   app.innerHTML = headerHTML() + '<main class="page-wrap' + (enter ? ' page-enter' : '') + '">' + pageHTML() + '</main>' + bottomNavHTML() + toastHTML() + sheetHTML();
   runAnimations();
+  if (pendingCoin) { var gc = document.getElementById('goalCard'); flyCoins(pendingCoin, gc, 3); pendingCoin = null; }
 }
 
 render();
