@@ -731,9 +731,24 @@ function markCuota(debtId, cuotaId) {
 function openCuotaDraft() { state.cuotaDraft = { name: '', monthly: '', total: '', paid: '0' }; render(); }
 function closeCuotaDraft() { state.cuotaDraft = null; render(); }
 function setCuotaField(k, v) { state.cuotaDraft[k] = v; }
+function editCuotaInForm(id) {
+  var c = (state.debtForm.cuotas || []).filter(function (x) { return x.id === id; })[0];
+  if (!c) return;
+  state.cuotaDraft = { name: c.name || '', monthly: String(c.monthly), total: String(c.total), paid: String(c.paid), editId: id };
+  render();
+  var el = document.getElementById('cuotaBox'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+}
 function addCuotaToForm() {
   var cd = state.cuotaDraft, mo = parseFloat(cd.monthly), tot = parseInt(cd.total, 10), pd = parseInt(cd.paid || '0', 10);
   if (!(mo > 0) || !(tot > 0) || !(pd >= 0) || pd > tot) { flashError('cuotaBox'); return; }
+  if (cd.editId) {
+    state.debtForm.cuotas = (state.debtForm.cuotas || []).map(function (c) {
+      if (c.id !== cd.editId) return c;
+      var same = c.paid === pd;
+      return { id: c.id, name: (cd.name || '').trim(), monthly: r2(mo), total: tot, paid: pd, lastPaid: same ? (c.lastPaid || '') : '' };
+    });
+    state.cuotaDraft = null; render(); return;
+  }
   state.debtForm.cuotas = (state.debtForm.cuotas || []).concat([{ id: uid(), name: (cd.name || '').trim(), monthly: r2(mo), total: tot, paid: pd, lastPaid: '' }]);
   state.cuotaDraft = null; render();
 }
@@ -741,10 +756,12 @@ function removeCuotaFromForm(id) { state.debtForm.cuotas = (state.debtForm.cuota
 function cuotasFormHTML(df) {
   var html = '<div class="label" style="margin:6px 0 8px;">Compras a cuotas</div>';
   (df.cuotas || []).forEach(function (c) {
+    if (state.cuotaDraft && state.cuotaDraft.editId === c.id) return;
     var left = Math.max(0, c.total - c.paid);
     html += '<div class="between" style="padding:10px 12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;gap:10px;"><div style="min-width:0;"><p class="truncate" style="margin:0;font-weight:700;">' + escapeHtml(c.name || 'Compra a cuotas') + '</p>';
     html += '<p class="muted small" style="margin:2px 0 0;">' + fmtMoney(c.monthly) + ' al mes · ' + c.paid + ' de ' + c.total + ' pagadas' + (left ? ' · faltan ' + fmtMoney(left * c.monthly) : ' · terminada') + '</p></div>';
-    html += '<button class="link-btn" style="color:' + EXPENSE + ';flex-shrink:0;" onclick="removeCuotaFromForm(\'' + c.id + '\')">Quitar</button></div>';
+    html += '<div class="row" style="gap:12px;flex-shrink:0;"><button class="link-btn" style="padding:0;" onclick="editCuotaInForm(\'' + c.id + '\')">Editar</button>';
+    html += '<button class="link-btn" style="padding:0;color:' + EXPENSE + ';" onclick="removeCuotaFromForm(\'' + c.id + '\')">Quitar</button></div></div>';
   });
   var cd = state.cuotaDraft;
   if (cd) {
@@ -754,7 +771,7 @@ function cuotasFormHTML(df) {
     html += '<div><div class="label" style="margin-bottom:4px;font-size:11px;">Cuota al mes</div><input type="number" inputmode="decimal" placeholder="142.50" value="' + escapeHtml(cd.monthly) + '" oninput="setCuotaField(\'monthly\',this.value)"></div>';
     html += '<div><div class="label" style="margin-bottom:4px;font-size:11px;">Cuotas</div><input type="number" inputmode="numeric" placeholder="12" value="' + escapeHtml(cd.total) + '" oninput="setCuotaField(\'total\',this.value)"></div>';
     html += '<div><div class="label" style="margin-bottom:4px;font-size:11px;">Ya pagadas</div><input type="number" inputmode="numeric" placeholder="0" value="' + escapeHtml(cd.paid) + '" oninput="setCuotaField(\'paid\',this.value)"></div></div>';
-    html += '<div class="grid-2"><button class="btn btn-ghost" onclick="closeCuotaDraft()">Cancelar</button><button class="btn btn-pill" onclick="addCuotaToForm()">Agregar</button></div></div>';
+    html += '<div class="grid-2"><button class="btn btn-ghost" onclick="closeCuotaDraft()">Cancelar</button><button class="btn btn-pill" onclick="addCuotaToForm()">' + (cd.editId ? 'Guardar' : 'Agregar') + '</button></div></div>';
   } else {
     html += '<button class="btn btn-ghost btn-block" style="margin-bottom:8px;" onclick="openCuotaDraft()">+ Agregar compra a cuotas</button>';
   }
