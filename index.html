@@ -440,7 +440,30 @@ function setFormType(t) {
   state.form.category = t === 'gasto' ? CATEGORIAS_GASTO[0] : CATEGORIAS_INGRESO[0];
   render();
 }
-function setFormMethod(m) { state.form.method = m; render(); }
+/* ---- Pagar con una tarjeta de crédito ---- */
+function creditCards(exceptId) { return state.debts.filter(function (d) { return d.type === 'tarjeta' && d.id !== exceptId; }); }
+function cardById(id) { return id ? state.debts.filter(function (d) { return d.id === id && d.type === 'tarjeta'; })[0] : null; }
+function lastCardId() { try { return localStorage.getItem('moneynes_last_card') || ''; } catch (e) { return ''; } }
+function defaultCardId(exceptId) {
+  var list = creditCards(exceptId), last = lastCardId();
+  if (list.some(function (d) { return d.id === last; })) return last;
+  return list.length ? list[0].id : '';
+}
+function rememberCard(id) { if (!id) return; try { localStorage.setItem('moneynes_last_card', id); } catch (e) {} }
+function chargeCard(id, amt) { var c = cardById(id); if (!c) return null; var prev = c.balance; c.balance = r2(Math.max(0, (Number(c.balance) || 0) + amt)); return { card: c, prev: prev }; }
+function cardPickerHTML(selected, setter, exceptId) {
+  var list = creditCards(exceptId);
+  if (!list.length) return '';
+  var html = '<div style="margin-top:10px;"><div class="label" style="margin-bottom:8px;">¿Con cuál tarjeta?</div><div class="chips">';
+  list.forEach(function (d) { html += '<button class="chip' + (selected === d.id ? ' on' : '') + '" onclick="' + setter + '(\'' + d.id + '\')">' + escapeHtml(d.name) + '</button>'; });
+  html += '<button class="chip' + (selected === 'otra' ? ' on' : '') + '" onclick="' + setter + '(\'otra\')">Otra</button></div>';
+  var c = cardById(selected);
+  html += '<p class="muted small" style="margin:8px 0 0;">' + (c ? 'Se suma a lo que debe de ' + escapeHtml(c.name) + ' y baja su disponible.' : 'No se suma a ninguna tarjeta de la app.') + '</p></div>';
+  return html;
+}
+function setFormCard(id) { state.form.cardId = id; render(); }
+function setPayCard(id) { state.payForm.cardId = id; render(); }
+function setFormMethod(m) { state.form.method = m; if (m === 'tarjeta' && !state.form.cardId) state.form.cardId = defaultCardId(); render(); }
 function setFormCategory(v) { state.form.category = v; render(); }
 function setFormDate(v) { state.form.date = v; }
 function setFormAmount(v) { state.form.amount = v; }
@@ -453,7 +476,8 @@ function flashError(elId) {
 
 function resetForm(keepType) {
   var t = keepType || 'gasto';
-  state.form = { type: t, method: state.form.method || 'efectivo', category: t === 'gasto' ? CATEGORIAS_GASTO[0] : CATEGORIAS_INGRESO[0], date: todayISO(), amount: '', desc: '', editId: null };
+  var mth = state.form.method || 'efectivo';
+  state.form = { type: t, method: mth, cardId: mth === 'tarjeta' ? defaultCardId() : '', category: t === 'gasto' ? CATEGORIAS_GASTO[0] : CATEGORIAS_INGRESO[0], date: todayISO(), amount: '', desc: '', editId: null };
 }
 
 function submitTransaction() {
@@ -461,11 +485,14 @@ function submitTransaction() {
   if (!(amt > 0) || !state.form.date) { flashError('amountBox'); return; }
   var f = state.form;
   var isIngreso = f.type === 'ingreso';
+  var newCard = (!isIngreso && f.method === 'tarjeta' && cardById(f.cardId)) ? f.cardId : null;
   if (f.editId) {
     state.transactions.forEach(function (t) {
       if (t.id === f.editId) {
+        if (t.cardId) chargeCard(t.cardId, -Number(t.amount));
         t.type = f.type; t.amount = amt; t.method = f.method; t.category = f.category;
         t.description = (f.desc || '').trim(); t.date = f.date;
+        if (newCard) { t.cardId = newCard; chargeCard(newCard, amt); rememberCard(newCard); } else delete t.cardId;
       }
     });
     persistAll();
@@ -479,19 +506,22 @@ function submitTransaction() {
     id: uid(), type: f.type, amount: amt, method: f.method,
     category: f.category, description: (f.desc || '').trim(), date: f.date
   };
+  var ch = null;
+  if (newCard) { tx.cardId = newCard; ch = chargeCard(newCard, amt); rememberCard(newCard); }
   state.transactions.push(tx);
   persistAll();
   state.form.amount = ''; state.form.desc = '';
   state.sheet = null;
-  showToast((isIngreso ? 'Ingreso' : 'Gasto') + ' de ' + fmtMoney(amt) + ' agregado', function () {
+  showToast((isIngreso ? 'Ingreso' : 'Gasto') + ' de ' + fmtMoney(amt) + ' agregado' + (ch ? ' a ' + ch.card.name : ''), function () {
     state.transactions = state.transactions.filter(function (t) { return t.id !== tx.id; });
+    if (ch) ch.card.balance = ch.prev;
   });
   render();
 }
 function startEditTransaction(id) {
   var tx = state.transactions.filter(function (t) { return t.id === id; })[0];
   if (!tx) return;
-  state.form = { type: tx.type, method: tx.method, category: tx.category, date: tx.date, amount: String(tx.amount), desc: tx.description || '', editId: tx.id };
+  state.form = { type: tx.type, method: tx.method, cardId: tx.cardId || (tx.method === 'tarjeta' ? 'otra' : ''), category: tx.category, date: tx.date, amount: String(tx.amount), desc: tx.description || '', editId: tx.id };
   state.sheet = { kind: 'add' };
   render();
 }
@@ -510,10 +540,12 @@ function deleteTransaction(id) {
   if (debt && removed.cuotaMarks) undoCuotaMarks(debt, removed.cuotaMarks);
   var backAmt = Number(removed.amount) - Number(removed.cuotaApplied || 0);
   if (debt && hasBalance(debt) && debt.balance != null && backAmt > 0) { debt.balance = Math.round((Number(debt.balance) + backAmt) * 100) / 100; }
+  var unch = removed.cardId ? chargeCard(removed.cardId, -Number(removed.amount)) : null;
   state.sheet = null;
   persistAll();
   showToast('Movimiento borrado', function () {
     state.transactions.splice(idx, 0, removed);
+    if (unch) unch.card.balance = unch.prev;
     if (debt) { debt.balance = balanceBefore; if (cuotaBack) debt.cuotas = cuotaBack; if (extraBack) debt.extras = extraBack; }
   });
   render();
@@ -656,11 +688,12 @@ function openPay(id) {
   if (!d) return;
   var suggested = d.type === 'tarjeta' ? (toPay(d) || d.amount || 0) : (d.balance != null && d.balance > 0 ? Math.min(d.amount, d.balance) : d.amount);
   state.payForm = { amount: String(Math.round(suggested * 100) / 100), method: state.payForm.method || 'transferencia' };
+  state.payForm.cardId = state.payForm.method === 'tarjeta' ? defaultCardId(id) : '';
   state.sheet = { kind: 'pay', id: id };
   render();
 }
 function setPayAmount(v) { state.payForm.amount = v; }
-function setPayMethod(m) { state.payForm.method = m; render(); }
+function setPayMethod(m) { state.payForm.method = m; if (m === 'tarjeta' && !state.payForm.cardId) state.payForm.cardId = defaultCardId(state.sheet && state.sheet.id); render(); }
 function submitPay() {
   var d = state.debts.filter(function (x) { return x.id === state.sheet.id; })[0];
   var amt = parseFloat(state.payForm.amount);
@@ -678,11 +711,15 @@ function submitPay() {
   }
   state.transactions.push(tx);
   if (hasBalance(d) && d.balance != null) d.balance = Math.max(0, Math.round((d.balance - (amt - (tx.cuotaApplied || 0))) * 100) / 100);
+  var pc = state.payForm.method === 'tarjeta' && state.payForm.cardId !== d.id ? cardById(state.payForm.cardId) : null;
+  var ch = null;
+  if (pc) { tx.cardId = pc.id; ch = chargeCard(pc.id, amt); rememberCard(pc.id); }
   state.sheet = null;
   persistAll();
-  showToast('Pago de ' + fmtMoney(amt) + ' registrado', function () {
+  showToast('Pago de ' + fmtMoney(amt) + ' registrado' + (ch ? ' con ' + ch.card.name : ''), function () {
     state.transactions = state.transactions.filter(function (t) { return t.id !== tx.id; });
     d.balance = before; undoCuotaMarks(d, marks);
+    if (ch) ch.card.balance = ch.prev;
   });
   render();
 }
@@ -1342,7 +1379,9 @@ function renderAgregar() {
     var active = f.method === m.id;
     html += '<button class="method-btn" onclick="setFormMethod(\'' + m.id + '\')" style="' + (active ? ('border-color:' + m.color + ';background:' + m.color + '1A;color:' + m.color + ';') : '') + '">' + icon(m.icon, 20) + '<span>' + m.label + '</span></button>';
   });
-  html += '</div></div>';
+  html += '</div>';
+  if (f.method === 'tarjeta' && f.type === 'gasto') html += cardPickerHTML(f.cardId, 'setFormCard');
+  html += '</div>';
 
   html += '<div class="grid-2">';
   html += '<div><div class="label" style="margin-bottom:6px;">Fecha</div><input type="date" value="' + (f.date || todayISO()) + '" onchange="setFormDate(this.value);"></div>';
@@ -1874,7 +1913,8 @@ function sheetHTML() {
     body += '<span class="pillsel">' + escapeHtml(tx.category) + '</span></div>';
     body += '<div style="margin:6px 0 16px;">';
     body += '<div class="drow"><span class="muted">Fecha</span><b>' + dd.getDate() + ' ' + MESES[dd.getMonth()].toLowerCase() + ' ' + dd.getFullYear() + '</b></div>';
-    body += '<div class="drow"><span class="muted">Cómo pagó</span><b>' + m.label + '</b></div>';
+    var txCard = cardById(tx.cardId);
+    body += '<div class="drow"><span class="muted">Cómo pagó</span><b>' + m.label + (txCard ? ' · ' + escapeHtml(txCard.name) : '') + '</b></div>';
     body += '<div class="drow"><span class="muted">Quincena</span><b>' + getQuincena(tx.date) + '</b></div>';
     body += '<div class="drow" style="border-bottom:none;"><span class="muted">Tipo</span><span class="pill" style="background:' + (isIngreso ? INCOME : EXPENSE) + '22;color:' + (isIngreso ? INCOME : EXPENSE) + ';">' + (isIngreso ? 'Ingreso' : 'Gasto') + '</span></div></div>';
     body += '<div class="grid-2" style="margin-bottom:10px;"><button class="btn btn-ghost" onclick="startEditTransaction(\'' + tx.id + '\')">Editar</button><button class="btn btn-ghost" style="color:' + EXPENSE + ';" onclick="deleteTransaction(\'' + tx.id + '\')">Borrar</button></div>';
@@ -1912,6 +1952,7 @@ function sheetHTML() {
       body += '<button class="method-btn" onclick="setPayMethod(\'' + m.id + '\')" style="' + (active ? ('border-color:' + m.color + ';background:' + m.color + '1A;color:' + m.color + ';') : '') + '">' + icon(m.icon, 18) + '<span>' + m.label + '</span></button>';
     });
     body += '</div>';
+    if (pf.method === 'tarjeta') body += '<div style="margin:-6px 0 16px;">' + cardPickerHTML(pf.cardId, 'setPayCard', pd.id) + '</div>';
     body += '<button class="btn btn-block" style="background:' + GOLD + ';color:' + T.onAccent + ';" onclick="submitPay()">Registrar pago</button>';
   } else if (s.kind === 'menu') {
     body += '<p style="font-size:17px;font-weight:700;margin:0 0 10px;">Colores</p><div class="grid-3" style="margin-bottom:18px;">';
