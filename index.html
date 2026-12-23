@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-23-provisiones">
+<meta name="moneynes-version" content="2026-12-23-credito">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -448,20 +448,23 @@ function lastCardId() { try { return localStorage.getItem('moneynes_last_card') 
 function defaultCardId(exceptId) {
   var list = creditCards(exceptId), last = lastCardId();
   if (list.some(function (d) { return d.id === last; })) return last;
-  return list.length ? list[0].id : '';
+  return list.length ? list[0].id : 'otra';
 }
 function rememberCard(id) { if (!id) return; try { localStorage.setItem('moneynes_last_card', id); } catch (e) {} }
 function chargeCard(id, amt) { var c = cardById(id); if (!c) return null; var prev = c.balance; c.balance = r2(Math.max(0, (Number(c.balance) || 0) + amt)); return { card: c, prev: prev }; }
 function cardPickerHTML(selected, setter, exceptId) {
   var list = creditCards(exceptId);
-  if (!list.length) return '';
   var html = '<div style="margin-top:10px;"><div class="label" style="margin-bottom:8px;">¿Con cuál tarjeta?</div><div class="chips">';
   list.forEach(function (d) { html += '<button class="chip' + (selected === d.id ? ' on' : '') + '" onclick="' + setter + '(\'' + d.id + '\')">' + escapeHtml(d.name) + '</button>'; });
-  html += '<button class="chip' + (selected === 'otra' ? ' on' : '') + '" onclick="' + setter + '(\'otra\')">Otra</button></div>';
+  html += '<button class="chip' + (selected === 'otra' ? ' on' : '') + '" onclick="' + setter + '(\'otra\')">Otra de crédito</button>';
+  html += '<button class="chip' + (selected === 'debito' ? ' on' : '') + '" onclick="' + setter + '(\'debito\')">Débito</button></div>';
   var c = cardById(selected);
-  html += '<p class="muted small" style="margin:8px 0 0;">' + (c ? 'Se suma a lo que debe de ' + escapeHtml(c.name) + ' y baja su disponible.' : 'No se suma a ninguna tarjeta de la app.') + '</p></div>';
+  html += '<p class="muted small" style="margin:8px 0 0;">' + (c ? 'Se suma a lo que debe de ' + escapeHtml(c.name) + '. No baja su disponible de la quincena.' : selected === 'otra' ? 'Es de crédito, así que no baja su disponible de la quincena.' : selected === 'debito' ? 'Sale de su cuenta, así que sí baja su disponible.' : '') + '</p></div>';
   return html;
 }
+function isCredit(t) { return t.type === 'gasto' && !!(t.cardId || t.creditCard); }
+function cashOut(list) { return sumBy(list.filter(function (t) { return t.type === 'gasto' && !isCredit(t); })); }
+function creditOut(list) { return sumBy(list.filter(isCredit)); }
 function setFormCard(id) { state.form.cardId = id; render(); }
 function setPayCard(id) { state.payForm.cardId = id; render(); }
 function setFormMethod(m) { state.form.method = m; if (m === 'tarjeta' && !state.form.cardId) state.form.cardId = defaultCardId(); render(); }
@@ -487,6 +490,7 @@ function submitTransaction() {
   var f = state.form;
   var isIngreso = f.type === 'ingreso';
   var newCard = (!isIngreso && f.method === 'tarjeta' && cardById(f.cardId)) ? f.cardId : null;
+  var otherCredit = !isIngreso && f.method === 'tarjeta' && f.cardId === 'otra';
   if (f.editId) {
     state.transactions.forEach(function (t) {
       if (t.id === f.editId) {
@@ -494,6 +498,7 @@ function submitTransaction() {
         t.type = f.type; t.amount = amt; t.method = f.method; t.category = f.category;
         t.description = (f.desc || '').trim(); t.date = f.date;
         if (newCard) { t.cardId = newCard; chargeCard(newCard, amt); rememberCard(newCard); } else delete t.cardId;
+        if (otherCredit) t.creditCard = true; else delete t.creditCard;
       }
     });
     persistAll();
@@ -509,6 +514,7 @@ function submitTransaction() {
   };
   var ch = null;
   if (newCard) { tx.cardId = newCard; ch = chargeCard(newCard, amt); rememberCard(newCard); }
+  if (otherCredit) tx.creditCard = true;
   state.transactions.push(tx);
   persistAll();
   state.form.amount = ''; state.form.desc = '';
@@ -522,7 +528,7 @@ function submitTransaction() {
 function startEditTransaction(id) {
   var tx = state.transactions.filter(function (t) { return t.id === id; })[0];
   if (!tx) return;
-  state.form = { type: tx.type, method: tx.method, cardId: tx.cardId || (tx.method === 'tarjeta' ? 'otra' : ''), category: tx.category, date: tx.date, amount: String(tx.amount), desc: tx.description || '', editId: tx.id };
+  state.form = { type: tx.type, method: tx.method, cardId: tx.cardId || (tx.creditCard ? 'otra' : (tx.method === 'tarjeta' ? 'debito' : '')), category: tx.category, date: tx.date, amount: String(tx.amount), desc: tx.description || '', editId: tx.id };
   state.sheet = { kind: 'add' };
   render();
 }
@@ -715,6 +721,7 @@ function submitPay() {
   var pc = state.payForm.method === 'tarjeta' && state.payForm.cardId !== d.id ? cardById(state.payForm.cardId) : null;
   var ch = null;
   if (pc) { tx.cardId = pc.id; ch = chargeCard(pc.id, amt); rememberCard(pc.id); }
+  else if (state.payForm.method === 'tarjeta' && state.payForm.cardId === 'otra') tx.creditCard = true;
   state.sheet = null;
   persistAll();
   showToast('Pago de ' + fmtMoney(amt) + ' registrado' + (ch ? ' con ' + ch.card.name : ''), function () {
@@ -1382,7 +1389,7 @@ function buildDailyCumulative(monthTx, year, month) {
   for (var i = 0; i <= daysInMonth; i++) dailyNet.push(0);
   monthTx.forEach(function (t) {
     var day = parseInt(t.date.split('-')[2], 10);
-    var amt = t.type === 'ingreso' ? Number(t.amount) : -Number(t.amount);
+    var amt = t.type === 'ingreso' ? Number(t.amount) : (isCredit(t) ? 0 : -Number(t.amount));
     dailyNet[day] += amt;
   });
   var cum = [], running = 0;
@@ -1571,7 +1578,7 @@ function renderInicio() {
   var r = quincenaRange(y, m, q);
   var qtx = txInRange(y, m, r.from, r.to);
   var ing = sumBy(qtx.filter(function (t) { return t.type === 'ingreso'; }));
-  var gas = sumBy(qtx.filter(function (t) { return t.type === 'gasto'; }));
+  var gas = cashOut(qtx), gasCredit = creditOut(qtx);
   var disp = ing - gas;
   var monthTx = txInRange(y, m, 1, 31);
   var gasMes = sumBy(monthTx.filter(function (t) { return t.type === 'gasto'; }));
@@ -1589,7 +1596,9 @@ function renderInicio() {
   html += '<div class="split">';
   html += '<div class="row" style="gap:8px;"><span class="ic">' + icon('inArrow', 15) + '</span><div><div style="font-size:12px;font-weight:600;opacity:.8;">Entró</div><div class="mono" style="font-size:16px;">' + fmtMoney(ing) + '</div></div></div>';
   html += '<div class="row" style="gap:8px;"><span class="ic">' + icon('outArrow', 15) + '</span><div><div style="font-size:12px;font-weight:600;opacity:.8;">Salió</div><div class="mono" style="font-size:16px;">' + fmtMoney(gas) + '</div></div></div>';
-  html += '</div></div>';
+  html += '</div>';
+  if (gasCredit > 0) html += '<p style="margin:10px 0 0;font-size:13px;font-weight:600;opacity:.8;">Con tarjeta de crédito: ' + fmtMoney(gasCredit) + '. No baja su disponible.</p>';
+  html += '</div>';
 
   // Tiles
   var days = []; for (var d = r.from; d <= Math.min(r.to, now.getDate()); d++) days.push(sumBy(qtx.filter(function (t) { return t.type === 'gasto' && parseInt(t.date.split('-')[2], 10) === d; })));
@@ -1685,8 +1694,9 @@ function renderResumen() {
   var prevTx = state.transactions.filter(function (t) { var ym = getYM(t.date); return ym.year === prevK.year && ym.month === prevK.month; });
   var prevIngresos = sumBy(prevTx.filter(function (t) { return t.type === 'ingreso'; }));
   var prevGastos = sumBy(prevTx.filter(function (t) { return t.type === 'gasto'; }));
-  var balance = ingresos - gastos;
-  var prevBalance = prevIngresos - prevGastos;
+  var gastosCash = cashOut(monthTx), gastosCredit = creditOut(monthTx);
+  var balance = ingresos - gastosCash;
+  var prevBalance = prevIngresos - cashOut(prevTx);
   var cumValues = buildDailyCumulative(monthTx, year, month);
   var now = new Date();
   var isCurrent = year === now.getFullYear() && month === now.getMonth() + 1;
@@ -1706,8 +1716,10 @@ function renderResumen() {
   html += sparklineSVG(cumValues, balance >= 0 ? INCOME : EXPENSE);
   html += '<div class="grid-2" style="margin-top:14px;">';
   html += '<div><span class="muted small">Entró</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + INCOME + ';">+' + fmtMoney(ingresos) + '</p></div>';
-  html += '<div style="text-align:right;"><span class="muted small">Salió</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + EXPENSE + ';">−' + fmtMoney(gastos) + '</p></div>';
-  html += '</div></div>';
+  html += '<div style="text-align:right;"><span class="muted small">Salió</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + EXPENSE + ';">−' + fmtMoney(gastosCash) + '</p></div>';
+  html += '</div>';
+  if (gastosCredit > 0) html += '<p class="muted small" style="margin:10px 0 0;">Además gastó ' + fmtMoney(gastosCredit) + ' con tarjeta de crédito, que no baja lo que le queda.</p>';
+  html += '</div>';
 
 
   // 3. Budget + income goal
@@ -2064,7 +2076,7 @@ function sheetHTML() {
     body += '<div style="margin:6px 0 16px;">';
     body += '<div class="drow"><span class="muted">Fecha</span><b>' + dd.getDate() + ' ' + MESES[dd.getMonth()].toLowerCase() + ' ' + dd.getFullYear() + '</b></div>';
     var txCard = cardById(tx.cardId);
-    body += '<div class="drow"><span class="muted">Cómo pagó</span><b>' + m.label + (txCard ? ' · ' + escapeHtml(txCard.name) : '') + '</b></div>';
+    body += '<div class="drow"><span class="muted">Cómo pagó</span><b>' + m.label + (txCard ? ' · ' + escapeHtml(txCard.name) : tx.creditCard ? ' de crédito' : (tx.method === 'tarjeta' && tx.type === 'gasto' ? ' de débito' : '')) + '</b></div>';
     body += '<div class="drow"><span class="muted">Quincena</span><b>' + getQuincena(tx.date) + '</b></div>';
     body += '<div class="drow" style="border-bottom:none;"><span class="muted">Tipo</span><span class="pill" style="background:' + (isIngreso ? INCOME : EXPENSE) + '22;color:' + (isIngreso ? INCOME : EXPENSE) + ';">' + (isIngreso ? 'Ingreso' : 'Gasto') + '</span></div></div>';
     body += '<div class="grid-2" style="margin-bottom:10px;"><button class="btn btn-ghost" onclick="startEditTransaction(\'' + tx.id + '\')">Editar</button><button class="btn btn-ghost" style="color:' + EXPENSE + ';" onclick="deleteTransaction(\'' + tx.id + '\')">Borrar</button></div>';
