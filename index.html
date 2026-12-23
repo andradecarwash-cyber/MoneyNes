@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-23-vencidos">
+<meta name="moneynes-version" content="2026-12-23-ver-todos">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -695,7 +695,8 @@ function markPaidMonth(id) {
   if (!d) return;
   var now = new Date(), ym = now.getFullYear() + '-' + pad2(now.getMonth() + 1);
   d.paidMarks = (d.paidMarks || []).concat([ym]);
-  state.sheet = null; persistAll();
+  if (!(state.sheet && state.sheet.kind === 'pending')) state.sheet = null;
+  persistAll();
   showToast(d.name + ': marcado como pagado este mes', function () { d.paidMarks = (d.paidMarks || []).filter(function (x) { return x !== ym; }); });
   render();
 }
@@ -1567,14 +1568,23 @@ function renderAgregar() {
   return html;
 }
 
-function pendingHTML() {
-  var list = upcomingDebts().filter(function (x) { return x.info && (!x.info.paid || !x.info.card); })
+function pendingList() {
+  return upcomingDebts().filter(function (x) { return x.info && (!x.info.paid || !x.info.card); })
     .map(function (x) { return x.info.paid ? { d: x.d, info: { due: x.info.due, days: x.info.days, paid: false, overdue: false } } : x; })
     .sort(function (a, b) { return a.info.days - b.info.days; });
+}
+function pendingRowHTML(x) {
+  var html = '<div class="between" style="padding:11px 0;border-top:1px solid var(--line);gap:10px;"><div style="min-width:0;"><p class="truncate" style="margin:0 0 3px;font-weight:700;">' + escapeHtml(x.d.name) + ' · <span class="mono">' + fmtMoney(toPay(x.d)) + '</span></p>' + dueTextHTML(x.info) + '</div>';
+  if (x.info.overdue) html += '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><button class="chip" style="color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';" onclick="openPay(\'' + x.d.id + '\')">Pagar</button><button class="link-btn" style="padding:0;font-size:13px;" onclick="markPaidMonth(\'' + x.d.id + '\')">Ya lo pagué</button></div></div>';
+  else html += '<button class="chip" style="flex-shrink:0;' + (x.info.days <= ALERT_DAYS ? 'color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';' : 'color:' + GOLD + ';border-color:' + GOLD + '88;') + '" onclick="openPay(\'' + x.d.id + '\')">Pagar</button></div>';
+  return html;
+}
+function pendingHTML() {
+  var list = pendingList();
   if (!list.length) return '';
   var urgent = list.filter(function (x) { return x.info.days <= ALERT_DAYS && !x.info.overdue; });
   var html = '<div class="card"' + (urgent.length ? ' style="border-color:' + EXPENSE + '88;"' : '') + '>';
-  html += '<div class="between" style="margin-bottom:2px;"><span class="label">Pagos pendientes</span><button class="link-btn" onclick="setTab(\'deudas\')">Ver todos</button></div>';
+  html += '<div class="between" style="margin-bottom:2px;"><span class="label">Pagos pendientes</span><button class="link-btn" onclick="openSheet(\'pending\')">Ver todos</button></div>';
   if (urgent.length) {
     var tot = urgent.reduce(function (s, x) { return s + Number(toPay(x.d)); }, 0);
     html += '<div class="row" style="gap:8px;color:' + T.alertTitle + ';font-weight:700;font-size:15px;margin:4px 0 2px;">' + icon('alert', 18) + '<span>' + (urgent.length === 1 ? 'Un pago vence' : urgent.length + ' pagos vencen') + ' en ' + ALERT_DAYS + ' días o menos · ' + fmtMoney(tot) + '</span></div>';
@@ -1584,7 +1594,7 @@ function pendingHTML() {
     if (x.info.overdue) html += '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><button class="chip" style="color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';" onclick="openPay(\'' + x.d.id + '\')">Pagar</button><button class="link-btn" style="padding:0;font-size:13px;" onclick="markPaidMonth(\'' + x.d.id + '\')">Ya lo pagué</button></div></div>';
     else html += '<button class="chip" style="flex-shrink:0;' + (x.info.days <= ALERT_DAYS ? 'color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';' : 'color:' + GOLD + ';border-color:' + GOLD + '88;') + '" onclick="openPay(\'' + x.d.id + '\')">Pagar</button></div>';
   });
-  if (list.length > 4) html += '<p class="muted small" style="margin:6px 0 0;">Y ' + (list.length - 4) + ' más en Deudas.</p>';
+  if (list.length > 4) html += '<button class="link-btn" style="padding:8px 0 0;" onclick="openSheet(\'pending\')">Ver los ' + list.length + ' pagos</button>';
   html += '</div>';
   return html;
 }
@@ -2352,6 +2362,10 @@ function sheetHTML() {
     body += '<button class="btn btn-block btn-pill" onclick="closeSheet()">Listo</button>';
   } else if (s.kind === 'add') {
     body += renderAgregar();
+  } else if (s.kind === 'pending') {
+    var pl = pendingList(), totP = pl.reduce(function (t, x) { return t + Number(toPay(x.d)); }, 0);
+    body += '<p style="font-size:18px;font-weight:800;margin:0 0 2px;">Pagos pendientes</p><p class="muted small" style="margin:0 0 8px;">' + pl.length + (pl.length === 1 ? ' pago' : ' pagos') + ' · ' + fmtMoney(totP) + ' en total, del más cercano al más lejano</p>';
+    body += pl.length ? pl.map(pendingRowHTML).join('') : '<p class="muted">No tiene pagos pendientes.</p>';
   } else if (s.kind === 'provForm' || s.kind === 'prov' || s.kind === 'deposit' || s.kind === 'plan') {
     body += provSheetHTML(s);
     if (!body) return '';
