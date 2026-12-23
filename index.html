@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-23-credito">
+<meta name="moneynes-version" content="2026-12-23-ahorro-plan">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -1134,13 +1134,13 @@ function setProvField(k, v) {
 function saveProv() {
   var x = state.provDraft, t = parseFloat(x.target), m = parseInt(x.months, 10), n = (x.name || '').trim();
   var where = (x.where || '').trim(), rate = x.rate === '' || x.rate == null ? 0 : parseFloat(String(x.rate).replace(',', '.'));
-  if (!n || !(t > 0) || !(m >= 1 && m <= 120) || !(rate >= 0 && rate <= 100)) { flashError('provBox'); return; }
+  if (!n || !(t > 0) || !(m >= 1 && m <= 120)) { flashError('provBox'); return; }
   if (!Array.isArray(state.savings.provisions)) state.savings.provisions = [];
   if (x.editId) {
-    state.savings.provisions.forEach(function (p) { if (p.id === x.editId) { p.name = n; p.target = r2(t); p.months = m; p.where = where; p.rate = rate; } });
+    state.savings.provisions.forEach(function (p) { if (p.id === x.editId) { p.name = n; p.target = r2(t); p.months = m; } });
     showToast('Provisión guardada');
   } else {
-    state.savings.provisions.push({ id: uid(), name: n, target: r2(t), months: m, where: where, rate: rate, start: curYM(), entries: [] });
+    state.savings.provisions.push({ id: uid(), name: n, target: r2(t), months: m, start: provStartDefault(), entries: [] });
     showToast(n + ' agregada');
   }
   state.sheet = null; persistAll(); render();
@@ -1149,8 +1149,11 @@ function deleteProv(id) {
   var list = provList(), idx = -1, removed = null;
   list.forEach(function (p, i) { if (p.id === id) { idx = i; removed = p; } });
   if (!removed) return;
-  list.splice(idx, 1); state.sheet = null; persistAll();
-  showToast(removed.name + ' quitada', function () { provList().splice(idx, 0, removed); });
+  var depSnap = JSON.parse(JSON.stringify(depositsList()));
+  list.splice(idx, 1); state.sheet = null;
+  state.savings.deposits = depositsList().map(function (d) { var keep = (d.allocs || []).filter(function (a) { return a.provId !== id; }); var gone = (d.allocs || []).filter(function (a) { return a.provId === id; }).reduce(function (t, a) { return t + a.amount; }, 0); d.allocs = keep; d.amount = r2(d.amount - gone); return d; }).filter(function (d) { return Math.abs(d.amount) > 0.004; });
+  persistAll();
+  showToast(removed.name + ' quitada', function () { provList().splice(idx, 0, removed); state.savings.deposits = depSnap; });
   render();
 }
 function openProv(id) { var p = provById(id); if (!p) return; var inf = provInfo(p); state.provAmt = inf.due > 0 ? String(inf.due) : ''; state.sheet = { kind: 'prov', id: id }; render(); }
@@ -1578,12 +1581,14 @@ function renderInicio() {
   var r = quincenaRange(y, m, q);
   var qtx = txInRange(y, m, r.from, r.to);
   var ing = sumBy(qtx.filter(function (t) { return t.type === 'ingreso'; }));
+  if (migrateSavings()) persistAll();
   var gas = cashOut(qtx), gasCredit = creditOut(qtx);
-  var disp = ing - gas;
+  var savOut = savingsFlow(y + '-' + pad2(m) + '-' + pad2(r.from), y + '-' + pad2(m) + '-' + pad2(r.to));
+  var disp = ing - gas - savOut;
   var monthTx = txInRange(y, m, 1, 31);
   var gasMes = sumBy(monthTx.filter(function (t) { return t.type === 'gasto'; }));
   var budget = state.budgets[monthKey(y, m)] || 0;
-  var saved = savedTotal(), target = state.savings.target || 0;
+  var saved = savedTotal(), target = provList().reduce(function (t, p) { return t + Number(p.target); }, 0);
   var html = '<div class="space-y">';
 
   // Hero
@@ -1597,7 +1602,8 @@ function renderInicio() {
   html += '<div class="row" style="gap:8px;"><span class="ic">' + icon('inArrow', 15) + '</span><div><div style="font-size:12px;font-weight:600;opacity:.8;">Entró</div><div class="mono" style="font-size:16px;">' + fmtMoney(ing) + '</div></div></div>';
   html += '<div class="row" style="gap:8px;"><span class="ic">' + icon('outArrow', 15) + '</span><div><div style="font-size:12px;font-weight:600;opacity:.8;">Salió</div><div class="mono" style="font-size:16px;">' + fmtMoney(gas) + '</div></div></div>';
   html += '</div>';
-  if (gasCredit > 0) html += '<p style="margin:10px 0 0;font-size:13px;font-weight:600;opacity:.8;">Con tarjeta de crédito: ' + fmtMoney(gasCredit) + '. No baja su disponible.</p>';
+  if (savOut !== 0) html += '<p style="margin:10px 0 0;font-size:13px;font-weight:600;opacity:.8;">' + (savOut > 0 ? 'Colocó en ahorro: ' + fmtMoney(savOut) + '.' : 'Sacó del ahorro: ' + fmtMoney(-savOut) + '.') + '</p>';
+  if (gasCredit > 0) html += '<p style="margin:' + (savOut !== 0 ? '4px' : '10px') + ' 0 0;font-size:13px;font-weight:600;opacity:.8;">Con tarjeta de crédito: ' + fmtMoney(gasCredit) + '. No baja su disponible.</p>';
   html += '</div>';
 
   // Tiles
@@ -1607,7 +1613,7 @@ function renderInicio() {
   html += '<span class="v animated-num" data-anim-key="gasMes" data-anim-target="' + gasMes + '">' + fmtMoney(animState.gasMes !== undefined ? animState.gasMes : gasMes) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;">' + (budget > 0 ? Math.round(gasMes / budget * 100) + '% del presupuesto' : 'Este mes') + '</span>';
   html += '<div style="margin-top:auto;padding-top:10px;">' + sparklineSVG(days.length > 1 ? days : [0, days[0] || 0], T.bar) + '</div></button>';
   html += '<button class="tile" style="background:var(--peach);color:var(--peach-ink);" onclick="setTab(\'ahorro\')"><div class="between"><span class="t">Ahorro</span>' + icon('outArrow', 16) + '</div>';
-  html += '<span class="v animated-num" data-anim-key="savedTile" data-anim-target="' + saved + '">' + fmtMoney(animState.savedTile !== undefined ? animState.savedTile : saved) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;" class="truncate">' + (state.savings.name ? escapeHtml(state.savings.name) : 'Ponga una meta') + '</span>';
+  html += '<span class="v animated-num" data-anim-key="savedTile" data-anim-target="' + saved + '">' + fmtMoney(animState.savedTile !== undefined ? animState.savedTile : saved) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;" class="truncate">' + (provList().length ? (planDueTotal() > 0 ? 'Le toca ' + fmtMoney(planDueTotal()) + ' en ' + ymLabel(planTargetYM(), true) : 'Al día con su plan') : 'Arme su plan') + '</span>';
   html += '<div style="margin-top:auto;padding-top:10px;display:flex;align-items:center;gap:8px;"><span class="pillsel" style="padding:4px 10px;">' + (target > 0 ? Math.min(100, Math.round(saved / target * 100)) + '%' : 'Meta') + '</span><span style="margin-left:auto;opacity:.9;">' + icon('target', 30) + '</span></div></button>';
   html += '</div>';
 
@@ -1695,7 +1701,8 @@ function renderResumen() {
   var prevIngresos = sumBy(prevTx.filter(function (t) { return t.type === 'ingreso'; }));
   var prevGastos = sumBy(prevTx.filter(function (t) { return t.type === 'gasto'; }));
   var gastosCash = cashOut(monthTx), gastosCredit = creditOut(monthTx);
-  var balance = ingresos - gastosCash;
+  var savMonth = savingsFlow(year + '-' + pad2(month) + '-01', year + '-' + pad2(month) + '-31');
+  var balance = ingresos - gastosCash - savMonth;
   var prevBalance = prevIngresos - cashOut(prevTx);
   var cumValues = buildDailyCumulative(monthTx, year, month);
   var now = new Date();
@@ -1718,6 +1725,7 @@ function renderResumen() {
   html += '<div><span class="muted small">Entró</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + INCOME + ';">+' + fmtMoney(ingresos) + '</p></div>';
   html += '<div style="text-align:right;"><span class="muted small">Salió</span><p class="mono" style="font-size:19px;margin:2px 0 0;color:' + EXPENSE + ';">−' + fmtMoney(gastosCash) + '</p></div>';
   html += '</div>';
+  if (savMonth !== 0) html += '<p class="muted small" style="margin:10px 0 0;">' + (savMonth > 0 ? 'Colocó ' + fmtMoney(savMonth) + ' en su ahorro este mes.' : 'Sacó ' + fmtMoney(-savMonth) + ' de su ahorro este mes.') + '</p>';
   if (gastosCredit > 0) html += '<p class="muted small" style="margin:10px 0 0;">Además gastó ' + fmtMoney(gastosCredit) + ' con tarjeta de crédito, que no baja lo que le queda.</p>';
   html += '</div>';
 
@@ -1996,6 +2004,232 @@ function renderAhorro() {
   return html;
 }
 
+/* ================= Ahorro v2: un solo plan ================= */
+function nextYM(ym, k) { var n = ymNum(ym) + (k || 1); return Math.floor(n / 12) + '-' + pad2(n % 12 + 1); }
+function ymLabel(ym, short) { var a = ym.split('-'); var mn = MESES[Number(a[1]) - 1]; return (short ? mn.slice(0, 3).toLowerCase() : mn.toLowerCase()) + ' ' + a[0]; }
+function defaultStart() { var t = new Date(), ym = curYM(); return t.getDate() >= 20 ? nextYM(ym) : ym; }
+function savPlan() {
+  var s = state.savings;
+  if (!s.plan) s.plan = { account: '', rate: 0, source: 'efectivo', day: 15, start: defaultStart() };
+  return s.plan;
+}
+function provStartDefault() { var p = savPlan(); return ymNum(p.start) > ymNum(curYM()) ? p.start : curYM(); }
+function depositsList() { if (!Array.isArray(state.savings.deposits)) state.savings.deposits = []; return state.savings.deposits; }
+function allocate(amt, only) {
+  var list = only ? provList().filter(function (p) { return p.id === only; }) : provList().filter(function (p) { return !provInfo(p).done; });
+  if (!list.length) list = provList().slice(0, 1);
+  if (!list.length) return [];
+  var ws = list.map(function (p) { var inf = provInfo(p); return inf.due > 0 ? inf.due : inf.monthly; });
+  var sum = ws.reduce(function (a, b) { return a + b; }, 0) || 1;
+  var cents = Math.round(amt * 100), out = [], used = 0;
+  list.forEach(function (p, i) {
+    var c = i === list.length - 1 ? cents - used : Math.round(cents * ws[i] / sum);
+    used += c; out.push({ provId: p.id, amount: c / 100 });
+  });
+  return out;
+}
+function addDeposit(amount, source, date, only) {
+  var allocs = allocate(Math.abs(amount), only).map(function (a) { return { provId: a.provId, amount: r2(amount > 0 ? a.amount : -a.amount) }; });
+  if (!allocs.length) return null;
+  var dep = { id: uid(), date: date || todayISO(), amount: r2(amount), source: source || 'efectivo', allocs: allocs };
+  depositsList().push(dep);
+  allocs.forEach(function (a) { var p = provById(a.provId); if (p) p.entries = (p.entries || []).concat([{ id: uid(), date: dep.date, amount: a.amount, depositId: dep.id }]); });
+  return dep;
+}
+function removeDeposit(id) {
+  var s = state.savings, dep = depositsList().filter(function (d) { return d.id === id; })[0];
+  if (!dep) return null;
+  var snap = JSON.parse(JSON.stringify({ deposits: s.deposits, provisions: s.provisions }));
+  s.deposits = s.deposits.filter(function (d) { return d.id !== id; });
+  provList().forEach(function (p) { p.entries = (p.entries || []).filter(function (e) { return e.depositId !== id; }); });
+  return snap;
+}
+function migrateSavings() {
+  var s = state.savings;
+  if (!s || s.v2) return false;
+  try { if (!window.MONEYNES_DEMO && !localStorage.getItem('moneynes_ahorro_antes_v2')) localStorage.setItem('moneynes_ahorro_antes_v2', JSON.stringify({ savedAt: new Date().toISOString(), savings: s })); } catch (e) {}
+  if (!Array.isArray(s.provisions)) s.provisions = [];
+  var pl = savPlan();
+  var withAcc = s.provisions.filter(function (p) { return p.where; })[0];
+  if (withAcc && !pl.account) { pl.account = withAcc.where; pl.rate = Number(withAcc.rate) || 0; }
+  if (s.name && Number(s.target) > 0) s.provisions.push({ id: uid(), name: s.name, target: Number(s.target), months: 12, start: pl.start, entries: [] });
+  s.provisions.forEach(function (p) { if (!p.entries || !p.entries.length) { if (ymNum(p.start || pl.start) < ymNum(pl.start)) p.start = pl.start; } });
+  var old = (s.entries || []).slice();
+  if (old.length && !s.provisions.length) {
+    var tot = old.reduce(function (a, e) { return a + Number(e.amount); }, 0);
+    s.provisions.push({ id: uid(), name: 'Ahorro', target: r2(Math.max(tot, 100)), months: 12, start: pl.start, entries: [] });
+  }
+  old.forEach(function (e) { if (Number(e.amount) !== 0) addDeposit(Number(e.amount), 'inicial', e.date); });
+  s.entries = []; s.name = ''; s.target = 0; s.v2 = true;
+  return true;
+}
+function savedTotal() { return r2(provList().reduce(function (t, p) { return t + provSaved(p); }, 0)); }
+function savingsFlow(fromISO, toISO) {
+  return r2(depositsList().reduce(function (t, d) { return t + (d.source !== 'inicial' && d.date >= fromISO && d.date <= toISO ? Number(d.amount) : 0); }, 0));
+}
+function savedUntil(iso) { return r2(provList().reduce(function (t, p) { return t + (p.entries || []).reduce(function (a, e) { return a + (e.date <= iso ? Number(e.amount) : 0); }, 0); }, 0)); }
+function sourceLabel(s) { return s === 'cuenta' ? 'su cuenta' : s === 'inicial' ? 'lo que ya tenía' : 'efectivo'; }
+function planTargetYM() { var p = savPlan(); return ymNum(curYM()) < ymNum(p.start) ? p.start : curYM(); }
+function planDueTotal() { return r2(provList().reduce(function (t, p) { var inf = provInfo(p); return t + (inf.done ? 0 : inf.due); }, 0)); }
+function planMonthlyTotal() { return r2(provList().reduce(function (t, p) { var inf = provInfo(p); return t + (inf.done ? 0 : inf.monthly); }, 0)); }
+function placeDue() {
+  var amt = planDueTotal(); if (!(amt > 0)) return;
+  var bt = document.getElementById('apartarBtn'); pendingCoin = bt ? bt.getBoundingClientRect() : null;
+  var dep = addDeposit(amt, savPlan().source, todayISO());
+  persistAll();
+  showToast('Colocó ' + fmtMoney(amt) + (savPlan().account ? ' en ' + savPlan().account : ''), function () { removeDeposit(dep.id); });
+  render();
+}
+function openDeposit(only) {
+  var inf = only ? provInfo(provById(only)) : null;
+  state.depDraft = { amount: only ? (inf.due > 0 ? String(inf.due) : '') : (planDueTotal() > 0 ? String(planDueTotal()) : ''), source: savPlan().source || 'efectivo', date: todayISO(), only: only || '' };
+  state.sheet = { kind: 'deposit' }; render();
+}
+function setDep(k, v, rr) { state.depDraft[k] = v; if (rr) render(); }
+function saveDeposit(sign) {
+  var x = state.depDraft, amt = parseFloat(x.amount);
+  if (!(amt > 0) || !x.date) { flashError('depBox'); return; }
+  if (sign < 0 && x.only) { var pv = provById(x.only); if (pv && amt > provSaved(pv) + 0.005) { flashError('depBox'); return; } }
+  if (sign < 0 && !x.only && amt > savedTotal() + 0.005) { flashError('depBox'); return; }
+  var dep = addDeposit(sign * amt, x.source, x.date, x.only || null);
+  state.sheet = null; persistAll();
+  showToast((sign > 0 ? 'Colocó ' : 'Sacó ') + fmtMoney(amt), function () { removeDeposit(dep.id); });
+  render();
+}
+function deleteDeposit(id) {
+  var snap = removeDeposit(id); if (!snap) return;
+  persistAll();
+  showToast('Aporte borrado', function () { state.savings.deposits = snap.deposits; state.savings.provisions = snap.provisions; });
+  render();
+}
+function openPlan() { var p = savPlan(); state.planDraft = { account: p.account || '', rate: p.rate ? String(p.rate) : '', source: p.source || 'efectivo', day: String(p.day || 15), start: p.start }; state.sheet = { kind: 'plan' }; render(); }
+function setPlanField(k, v, rr) { state.planDraft[k] = v; if (rr) render(); }
+function savePlan() {
+  var x = state.planDraft, rate = x.rate === '' ? 0 : parseFloat(String(x.rate).replace(',', '.')), day = parseInt(x.day, 10);
+  if (!(rate >= 0 && rate <= 100) || !(day >= 1 && day <= 31) || !/^\d{4}-\d{2}$/.test(x.start || '')) { flashError('planBox'); return; }
+  var p = savPlan(), oldStart = p.start;
+  p.account = (x.account || '').trim(); p.rate = rate; p.source = x.source; p.day = day; p.start = x.start;
+  if (oldStart !== p.start) provList().forEach(function (v) { if (v.start === oldStart || ymNum(v.start) < ymNum(p.start)) v.start = p.start; });
+  state.sheet = null; persistAll(); showToast('Plan guardado'); render();
+}
+function provGain(p) { var r = Number(savPlan().rate) || 0; return r > 0 ? Math.max(0, provSaved(p)) * r / 100 / 12 : 0; }
+function historyRows() {
+  var deps = depositsList(); if (!deps.length) return [];
+  var first = deps.map(function (d) { return d.date.slice(0, 7); }).sort()[0];
+  var last = curYM(), rows = [], rate = Number(savPlan().rate) || 0;
+  for (var ym = first; ymNum(ym) <= ymNum(last); ym = nextYM(ym)) {
+    var inM = deps.filter(function (d) { return d.date.slice(0, 7) === ym; });
+    var a = ym.split('-'), endIso = ym + '-' + pad2(new Date(Number(a[0]), Number(a[1]), 0).getDate());
+    var bal = savedUntil(endIso);
+    rows.push({ ym: ym, put: r2(inM.reduce(function (t, d) { return t + Number(d.amount); }, 0)), dates: inM.map(function (d) { return d; }), bal: bal, gain: r2(bal * rate / 100 / 12) });
+  }
+  return rows.reverse();
+}
+function renderAhorro() {
+  if (migrateSavings()) persistAll();
+  var pl = savPlan(), list = provList(), html = '<div class="space-y">';
+  if (!list.length) {
+    html += '<div class="soft" style="background:var(--peach);color:var(--peach-ink);text-align:center;padding:30px 20px;">';
+    html += '<div style="opacity:.9;margin-bottom:8px;">' + icon('target', 44) + '</div>';
+    html += '<p class="sec-title" style="color:inherit;">Arme su plan de ahorro</p>';
+    html += '<p style="margin:8px 0 18px;font-size:14px;opacity:.85;">Agregue lo que quiere juntar, como regalos, emergencias o un viaje. La app le dice cuánto colocar cada mes.</p>';
+    html += '<button class="btn btn-pill" style="padding:13px 22px;" onclick="openProvForm()">Agregar provisión</button></div></div>';
+    return html;
+  }
+  var tym = planTargetYM(), due = planDueTotal(), acc = pl.account || 'su ahorro';
+  var a = tym.split('-'), dd = Math.min(pl.day || 15, new Date(Number(a[0]), Number(a[1]), 0).getDate());
+  var dueDate = dd + ' ' + MESES[Number(a[1]) - 1].slice(0, 3).toLowerCase();
+  html += '<div class="soft" id="goalCard" style="background:var(--peach);color:var(--peach-ink);">';
+  html += '<div class="between"><span style="font-size:12px;font-weight:800;letter-spacing:.08em;">' + ymLabel(tym).toUpperCase() + (ymNum(tym) > ymNum(curYM()) ? ' · EMPIEZA' : '') + '</span><button class="icon-btn" style="width:34px;height:34px;background:var(--chip-bg);border:none;color:inherit;" onclick="openPlan()" aria-label="Ajustes del plan">' + icon('pencil', 14) + '</button></div>';
+  if (due > 0) {
+    html += '<p style="margin:10px 0 0;font-size:15px;font-weight:700;">Coloque en ' + escapeHtml(acc) + '</p>';
+    html += '<p class="big animated-num" data-anim-key="planDue" data-anim-target="' + due + '" style="margin:2px 0 2px;">' + fmtMoney(animState.planDue !== undefined ? animState.planDue : due) + '</p>';
+    html += '<p style="margin:0 0 14px;font-size:14px;font-weight:600;opacity:.85;">Toca el ' + dueDate + ' · sale de ' + sourceLabel(pl.source) + ' y baja su disponible</p>';
+    html += '<div class="grid-2"><button class="btn btn-ghost" style="border-color:currentColor;color:inherit;" onclick="openDeposit()">Otro monto</button><button class="btn btn-pill" id="apartarBtn" onclick="placeDue()">Ya lo coloqué</button></div>';
+  } else {
+    var nxt = nextYM(tym), nm = planMonthlyTotal();
+    html += '<p style="margin:10px 0 2px;font-size:22px;font-weight:800;">' + ymLabel(tym).replace(/^./, function (c) { return c.toUpperCase(); }) + ' ya está cubierto</p>';
+    html += '<p style="margin:0 0 14px;font-size:14px;font-weight:600;opacity:.85;">' + (nm > 0 ? 'En ' + ymLabel(nxt) + ' le toca ' + fmtMoney(nm) + ', el ' + Math.min(pl.day || 15, 28) + '.' : 'Todas sus provisiones están completas.') + '</p>';
+    html += '<button class="btn btn-ghost btn-block" style="border-color:currentColor;color:inherit;" onclick="openDeposit()">Colocar otro monto</button>';
+  }
+  html += '</div>';
+  var saved = savedTotal(), gain = list.reduce(function (t, p) { return t + provGain(p); }, 0), tgt = list.reduce(function (t, p) { return t + Number(p.target); }, 0);
+  html += '<div class="card"><div class="between"><span class="label">Ahorrado</span><span class="mono" style="font-weight:800;font-size:18px;">' + fmtMoney(saved) + '</span></div>';
+  html += '<div class="progress" style="height:8px;margin:10px 0 8px;"><div class="progress-fill" style="width:' + (tgt > 0 ? Math.min(100, saved / tgt * 100) : 0) + '%;background:' + GOLD + ';"></div></div>';
+  html += '<p class="muted small" style="margin:0;">De ' + fmtMoney(tgt) + ' en total' + (pl.account ? ' · en ' + escapeHtml(pl.account) : '') + (pl.rate ? ' al ' + pl.rate + '% anual · genera unos ' + fmtMoney(gain) + ' al mes (estimado)' : '') + '</p></div>';
+  html += '<div><div class="between" style="margin-bottom:8px;"><p class="sec-title" style="margin:0;">Cómo se reparte</p><button class="link-btn" style="padding:0;" onclick="openProvForm()">+ Agregar</button></div><div class="space-y">';
+  list.forEach(function (p) {
+    var inf = provInfo(p);
+    var pill = inf.done ? ['Completa', INCOME] : (inf.behind > 0 ? ['Atrasada ' + fmtMoney(inf.behind), EXPENSE] : ['Al día', INCOME]);
+    html += '<button class="card" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;" onclick="openProv(\'' + p.id + '\')">';
+    html += '<div class="between" style="gap:10px;"><span class="truncate" style="font-weight:800;font-size:16px;">' + escapeHtml(p.name) + '</span><span class="pill" style="background:' + pill[1] + '22;color:' + pill[1] + ';flex-shrink:0;">' + pill[0] + '</span></div>';
+    html += '<p class="muted small" style="margin:4px 0 10px;">' + fmtMoney(inf.monthly) + ' al mes · de ' + ymLabel(p.start, true) + ' a ' + inf.end + '</p>';
+    html += '<div class="progress" style="height:8px;"><div class="progress-fill" style="width:' + inf.pct + '%;background:' + GOLD + ';"></div></div>';
+    html += '<div class="between" style="margin-top:8px;font-size:14px;"><span>Lleva <b class="mono">' + fmtMoney(inf.saved) + '</b> de ' + fmtMoney(inf.target) + '</span><span class="muted">' + Math.round(inf.pct) + '%</span></div>';
+    html += '</button>';
+  });
+  html += '</div></div>';
+  var rows = historyRows();
+  if (rows.length) {
+    html += '<div><p class="sec-title" style="margin-bottom:8px;">Mes a mes</p><div class="card" style="padding:8px 14px;">';
+    html += '<div class="between muted small" style="padding:6px 0;font-weight:700;"><span style="flex:1.3;">Mes</span><span style="flex:1;text-align:right;">Colocó</span><span style="flex:1;text-align:right;">Saldo</span><span style="flex:1;text-align:right;">Generó</span></div>';
+    rows.forEach(function (r) {
+      html += '<div style="padding:8px 0;border-top:1px solid var(--line);"><div class="between" style="font-size:14px;"><span style="flex:1.3;font-weight:700;">' + ymLabel(r.ym, true) + '</span><span class="mono" style="flex:1;text-align:right;">' + (r.put ? fmtMoney(r.put) : '—') + '</span><span class="mono" style="flex:1;text-align:right;">' + fmtMoney(r.bal) + '</span><span class="mono" style="flex:1;text-align:right;color:' + INCOME + ';">' + (r.gain ? '+' + fmtMoney(r.gain) : '—') + '</span></div>';
+      r.dates.forEach(function (d) {
+        html += '<div class="between muted small" style="margin-top:4px;"><span>' + dayLabelOf(d.date) + ' · ' + (d.amount < 0 ? 'sacó, a ' : 'de ') + sourceLabel(d.source) + '</span><span class="row" style="gap:4px;"><span class="mono">' + (d.amount < 0 ? '−' : '+') + fmtMoney(Math.abs(d.amount)) + '</span><button class="icon-btn" style="width:26px;height:26px;border:none;background:none;" onclick="deleteDeposit(\'' + d.id + '\')" aria-label="Borrar">' + icon('trash', 13) + '</button></span></div>';
+      });
+      html += '</div>';
+    });
+    html += '<p class="muted small" style="margin:8px 0 4px;">Lo generado es un estimado: el saldo por la tasa, entre 12. El banco puede calcularlo distinto.</p></div></div>';
+  }
+  html += '</div>';
+  return html;
+}
+function provSheetHTML(s) {
+  var body = '';
+  if (s.kind === 'provForm') {
+    var x = state.provDraft || { name: '', target: '', months: '12' };
+    var t = parseFloat(x.target), m = parseInt(x.months, 10);
+    body += '<div id="provBox"><p style="font-size:18px;font-weight:800;margin:0 0 12px;">' + (x.editId ? 'Editar provisión' : 'Nueva provisión') + '</p>';
+    if (!x.editId) { body += '<div class="chips" style="margin-bottom:12px;">'; PROV_IDEAS.forEach(function (it, i) { body += '<button class="chip" onclick="useProvIdea(' + i + ')">' + it[0] + '</button>'; }); body += '</div>'; }
+    body += '<div class="label" style="margin-bottom:6px;">Para qué es</div><input type="text" placeholder="Ej. Regalos de Navidad" value="' + escapeHtml(x.name) + '" oninput="setProvField(\'name\',this.value)" style="margin-bottom:12px;">';
+    body += '<div class="grid-2" style="margin-bottom:10px;"><div><div class="label" style="margin-bottom:6px;">Cuánto necesita</div><input type="number" inputmode="decimal" placeholder="300" value="' + escapeHtml(x.target) + '" oninput="setProvField(\'target\',this.value)"></div>';
+    body += '<div><div class="label" style="margin-bottom:6px;">En cuántos meses</div><input type="number" inputmode="numeric" placeholder="12" value="' + escapeHtml(x.months) + '" oninput="setProvField(\'months\',this.value)"></div></div>';
+    body += '<p id="provHint" class="small" style="margin:0 0 16px;font-weight:700;">' + (t > 0 && m > 0 ? 'Le toca apartar ' + fmtMoney(t / m) + ' al mes.' : 'Ponga la meta y los meses para ver cuánto apartar.') + '</p>';
+    body += '<button class="btn btn-block btn-pill" onclick="saveProv()">' + (x.editId ? 'Guardar cambios' : 'Agregar provisión') + '</button>';
+    if (x.editId) body += '<button class="sheet-item" style="color:' + EXPENSE + ';margin-top:8px;" onclick="deleteProv(\'' + x.editId + '\')">' + icon('trash', 18) + ' Quitar provisión</button>';
+    body += '</div>';
+  } else if (s.kind === 'prov') {
+    var p = provById(s.id); if (!p) return '';
+    var inf = provInfo(p);
+    body += '<p style="font-size:18px;font-weight:800;margin:0 0 2px;text-align:center;">' + escapeHtml(p.name) + '</p>';
+    body += '<p class="muted" style="text-align:center;margin:0 0 14px;">Lleva ' + fmtMoney(inf.saved) + ' de ' + fmtMoney(inf.target) + ' · ' + fmtMoney(inf.monthly) + ' al mes</p>';
+    body += '<p class="small" style="margin:0 0 12px;">Lo normal es colocar el total del mes arriba, y la app lo reparte. Aquí puede sacar dinero de esta provisión, por ejemplo cuando compre los regalos.</p>';
+    body += '<div class="grid-2" style="margin-bottom:12px;"><button class="btn btn-ghost" onclick="openDeposit(\'' + p.id + '\');state.depDraft.amount=\'\';state.depDraft.sign=-1;render();">Sacar de aquí</button><button class="btn btn-pill" onclick="openDeposit(\'' + p.id + '\')">Colocar solo aquí</button></div>';
+    body += '<button class="sheet-item" onclick="openProvForm(\'' + p.id + '\')">' + icon('pencil', 18) + ' Editar o quitar</button>';
+  } else if (s.kind === 'deposit') {
+    var d = state.depDraft, out = d.sign === -1, onlyP = d.only ? provById(d.only) : null;
+    var amt = parseFloat(d.amount);
+    body += '<div id="depBox"><p style="font-size:18px;font-weight:800;margin:0 0 4px;text-align:center;">' + (out ? 'Sacar de ' + escapeHtml(onlyP ? onlyP.name : 'su ahorro') : 'Colocar' + (onlyP ? ' en ' + escapeHtml(onlyP.name) : ' en ' + escapeHtml(savPlan().account || 'su ahorro'))) + '</p>';
+    body += '<div class="row" style="justify-content:center;gap:4px;margin:10px 0 12px;"><span class="mono" style="font-size:28px;color:var(--muted);">$</span><input class="amount-input mono" type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(d.amount) + '" oninput="setDep(\'amount\',this.value)"></div>';
+    body += '<div class="label" style="margin-bottom:6px;">' + (out ? 'A dónde regresa' : 'De dónde sale') + '</div><div class="chips" style="margin-bottom:12px;">';
+    [['efectivo', 'Efectivo'], ['cuenta', 'Su cuenta'], ['inicial', 'Ya lo tenía']].forEach(function (o) { if (out && o[0] === 'inicial') return; body += '<button class="chip' + (d.source === o[0] ? ' on' : '') + '" onclick="setDep(\'source\',\'' + o[0] + '\',true)">' + o[1] + '</button>'; });
+    body += '</div><div class="label" style="margin-bottom:6px;">Fecha</div><input type="date" value="' + escapeHtml(d.date) + '" onchange="setDep(\'date\',this.value)" style="margin-bottom:10px;">';
+    body += '<p class="muted small" style="margin:0 0 14px;">' + (d.source === 'inicial' ? 'Como ya lo tenía guardado, no baja su disponible.' : out ? 'Regresa a su disponible.' : 'Baja su disponible de la quincena.') + (!out && !onlyP ? ' Se reparte solo entre sus provisiones.' : '') + '</p>';
+    body += '<button class="btn btn-block btn-pill" onclick="saveDeposit(' + (out ? -1 : 1) + ')">' + (out ? 'Sacar' : 'Registrar aporte') + '</button></div>';
+  } else if (s.kind === 'plan') {
+    var x2 = state.planDraft;
+    body += '<div id="planBox"><p style="font-size:18px;font-weight:800;margin:0 0 12px;">Su plan de ahorro</p>';
+    body += '<div class="grid-2" style="margin-bottom:12px;"><div><div class="label" style="margin-bottom:6px;">Dónde lo guarda</div><input type="text" placeholder="Ej. Multimoney" value="' + escapeHtml(x2.account) + '" oninput="setPlanField(\'account\',this.value)"></div>';
+    body += '<div><div class="label" style="margin-bottom:6px;">Tasa anual %</div><input type="number" inputmode="decimal" placeholder="3.5" value="' + escapeHtml(x2.rate) + '" oninput="setPlanField(\'rate\',this.value)"></div></div>';
+    body += '<div class="label" style="margin-bottom:6px;">De dónde sale cada mes</div><div class="chips" style="margin-bottom:12px;">';
+    [['efectivo', 'Efectivo'], ['cuenta', 'Su cuenta']].forEach(function (o) { body += '<button class="chip' + (x2.source === o[0] ? ' on' : '') + '" onclick="setPlanField(\'source\',\'' + o[0] + '\',true)">' + o[1] + '</button>'; });
+    body += '</div><div class="grid-2" style="margin-bottom:16px;"><div><div class="label" style="margin-bottom:6px;">Día para colocarlo</div><input type="number" inputmode="numeric" placeholder="15" value="' + escapeHtml(x2.day) + '" oninput="setPlanField(\'day\',this.value)"></div>';
+    body += '<div><div class="label" style="margin-bottom:6px;">Empieza en</div><input type="month" value="' + escapeHtml(x2.start) + '" onchange="setPlanField(\'start\',this.value)"></div></div>';
+    body += '<button class="btn btn-block btn-pill" onclick="savePlan()">Guardar plan</button></div>';
+  }
+  return body;
+}
 function renderDeudas() {
   var deudas = state.debts.filter(function (d) { return d.type === 'deuda'; });
   var tarjetas = state.debts.filter(function (d) { return d.type === 'tarjeta'; });
@@ -2083,7 +2317,7 @@ function sheetHTML() {
     body += '<button class="btn btn-block btn-pill" onclick="closeSheet()">Listo</button>';
   } else if (s.kind === 'add') {
     body += renderAgregar();
-  } else if (s.kind === 'provForm' || s.kind === 'prov') {
+  } else if (s.kind === 'provForm' || s.kind === 'prov' || s.kind === 'deposit' || s.kind === 'plan') {
     body += provSheetHTML(s);
     if (!body) return '';
   } else if (s.kind === 'goal') {
