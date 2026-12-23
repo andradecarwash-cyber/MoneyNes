@@ -407,9 +407,10 @@ var state = {
   sheet: null,
   toast: null,
   form: { type: 'gasto', method: 'efectivo', category: CATEGORIAS_GASTO[0], date: todayISO(), amount: '', desc: '', editId: null },
-  debtForm: { type: 'tarjeta', name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, cuotas: [], editId: null },
+  debtForm: { type: 'tarjeta', name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, cuotas: [], extras: [], editId: null },
   walletOpen: null,
   cuotaDraft: null,
+  extraDraft: null,
   payForm: { amount: '', method: 'transferencia' }
 };
 var animState = {};
@@ -505,6 +506,7 @@ function deleteTransaction(id) {
   var debt = removed.debtId ? state.debts.filter(function (d) { return d.id === removed.debtId; })[0] : null;
   var balanceBefore = debt ? debt.balance : null;
   var cuotaBack = removed.cuotaMarks ? JSON.parse(JSON.stringify(cuotasOf(debt))) : null;
+  var extraBack = removed.cuotaMarks ? JSON.parse(JSON.stringify(extrasOf(debt))) : null;
   if (debt && removed.cuotaMarks) undoCuotaMarks(debt, removed.cuotaMarks);
   var backAmt = Number(removed.amount) - Number(removed.cuotaApplied || 0);
   if (debt && hasBalance(debt) && debt.balance != null && backAmt > 0) { debt.balance = Math.round((Number(debt.balance) + backAmt) * 100) / 100; }
@@ -512,7 +514,7 @@ function deleteTransaction(id) {
   persistAll();
   showToast('Movimiento borrado', function () {
     state.transactions.splice(idx, 0, removed);
-    if (debt) { debt.balance = balanceBefore; if (cuotaBack) debt.cuotas = cuotaBack; }
+    if (debt) { debt.balance = balanceBefore; if (cuotaBack) debt.cuotas = cuotaBack; if (extraBack) debt.extras = extraBack; }
   });
   render();
 }
@@ -584,15 +586,15 @@ function computePayoffDate(debt, meses) {
   return addMonths(next, meses - 1);
 }
 function openDebtForm() {
-  state.debtForm = { type: state.debtForm.type || 'tarjeta', name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, cuotas: [], editId: null }; state.cuotaDraft = null;
+  state.debtForm = { type: state.debtForm.type || 'tarjeta', name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, cuotas: [], extras: [], editId: null }; state.cuotaDraft = null;
   state.showDebtForm = true; render();
   var el = document.getElementById('debtNameInput'); if (el) el.focus();
 }
-function closeDebtForm() { state.showDebtForm = false; state.debtForm.editId = null; state.cuotaDraft = null; render(); }
+function closeDebtForm() { state.showDebtForm = false; state.debtForm.editId = null; state.cuotaDraft = null; state.extraDraft = null; render(); }
 function startEditDebt(id) {
   var d = state.debts.filter(function (x) { return x.id === id; })[0];
   if (!d) return;
-  state.debtForm = { type: d.type || 'deuda', name: d.name, amount: d.amount ? String(d.amount) : '', balance: d.balance != null ? String(d.balance) : '', day: d.day ? String(d.day) : '', dueDate: d.dueDate || '', notes: d.notes || '', limit: d.limit ? String(d.limit) : '', skin: d.skin || '', photo: null, cuotas: JSON.parse(JSON.stringify(d.cuotas || [])), editId: d.id }; state.cuotaDraft = null;
+  state.debtForm = { type: d.type || 'deuda', name: d.name, amount: d.amount ? String(d.amount) : '', balance: d.balance != null ? String(d.balance) : '', day: d.day ? String(d.day) : '', dueDate: d.dueDate || '', notes: d.notes || '', limit: d.limit ? String(d.limit) : '', skin: d.skin || '', photo: null, cuotas: JSON.parse(JSON.stringify(d.cuotas || [])), extras: JSON.parse(JSON.stringify(d.extras || [])), editId: d.id }; state.cuotaDraft = null; state.extraDraft = null;
   state.showDebtForm = true; state.sheet = null;
   render(); window.scrollTo(0, 0);
 }
@@ -609,7 +611,7 @@ function submitDebt() {
     day: isCard ? (df.dueDate ? parseInt(df.dueDate.split('-')[2], 10) : null) : (df.day ? parseInt(df.day, 10) : null),
     notes: (df.notes || '').trim()
   };
-  if (isCard) { data.dueDate = df.dueDate; var lm = parseFloat(df.limit); data.limit = lm > 0 ? lm : null; data.skin = df.skin || ''; data.cuotas = (df.cuotas || []).map(function (c) { return { id: c.id, name: c.name, monthly: Number(c.monthly), total: Number(c.total), paid: Number(c.paid), lastPaid: c.lastPaid || '' }; }); }
+  if (isCard) { data.dueDate = df.dueDate; var lm = parseFloat(df.limit); data.limit = lm > 0 ? lm : null; data.skin = df.skin || ''; data.cuotas = (df.cuotas || []).map(function (c) { return { id: c.id, name: c.name, monthly: Number(c.monthly), total: Number(c.total), paid: Number(c.paid), lastPaid: c.lastPaid || '' }; }); data.extras = (df.extras || []).map(function (e) { return { id: e.id, name: e.name, monthly: Number(e.monthly), insurance: Number(e.insurance || 0), day: Number(e.day), total: Number(e.total), paid: Number(e.paid), capital: Number(e.capital || 0), lastPaid: e.lastPaid || '' }; }); }
   var photoId = df.editId || null;
   if (df.editId) {
     state.debts.forEach(function (d) { if (d.id === df.editId) { for (var k in data) d[k] = data[k]; } });
@@ -624,7 +626,7 @@ function submitDebt() {
     if (!savePhotos()) { delete cardPhotos[photoId]; showToast('No cupo la foto en el teléfono'); }
   }
   persistAll();
-  state.debtForm = { type: df.type, name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, cuotas: [], editId: null }; state.cuotaDraft = null;
+  state.debtForm = { type: df.type, name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, cuotas: [], extras: [], editId: null }; state.cuotaDraft = null;
   state.showDebtForm = false;
   render();
 }
@@ -670,7 +672,7 @@ function submitPay() {
     description: 'Pago ' + d.name, date: todayISO(), debtId: d.id, balanceBefore: before
   };
   var marks = [];
-  if (d.type === 'tarjeta' && cuotasOf(d).length) {
+  if (d.type === 'tarjeta' && (cuotasOf(d).length || extrasOf(d).length)) {
     var extra = r2(amt - Math.max(0, Number(d.balance) || 0));
     if (extra > 0) { var usedC = applyToCuotas(d, extra, marks); if (usedC > 0) { tx.cuotaApplied = usedC; tx.cuotaMarks = marks; } }
   }
@@ -695,7 +697,104 @@ function cuotasOf(d) { return d && d.type === 'tarjeta' && Array.isArray(d.cuota
 function cuotaPending(d, c) { return c.paid < c.total && c.lastPaid !== cycleOf(d); }
 function cuotasMonth(d) { return cuotasOf(d).reduce(function (s, c) { return s + (cuotaPending(d, c) ? Number(c.monthly) : 0); }, 0); }
 function cuotasLeft(d) { return cuotasOf(d).reduce(function (s, c) { return s + Math.max(0, c.total - c.paid) * Number(c.monthly); }, 0); }
-function owedOf(d) { return (d.balance > 0 ? Number(d.balance) : 0) + cuotasLeft(d); }
+/* ---- Extrafinanciamiento ---- */
+function extrasOf(d) { return d && d.type === 'tarjeta' && Array.isArray(d.extras) ? d.extras : []; }
+function extraCharge(e) { return r2(Number(e.monthly) + Number(e.insurance || 0)); }
+function extraChargeDate(e) {
+  var t = new Date(); t.setHours(0, 0, 0, 0);
+  var y = t.getFullYear(), m = t.getMonth();
+  var day = Math.min(e.day || 1, new Date(y, m + 1, 0).getDate());
+  if (t.getDate() < day) { m -= 1; if (m < 0) { m = 11; y -= 1; } day = Math.min(e.day || 1, new Date(y, m + 1, 0).getDate()); }
+  return new Date(y, m, day);
+}
+function extraChargeMonth(e) { var dt = extraChargeDate(e); return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1); }
+function extraNextCharge(e) { var dt = extraChargeDate(e); var y = dt.getFullYear(), m = dt.getMonth() + 1; if (m > 11) { m = 0; y += 1; } return new Date(y, m, Math.min(e.day || 1, new Date(y, m + 1, 0).getDate())); }
+function extraPending(e) { return e.paid < e.total && e.lastPaid !== extraChargeMonth(e); }
+function extrasMonth(d) { return extrasOf(d).reduce(function (s, e) { return s + (extraPending(e) ? extraCharge(e) : 0); }, 0); }
+function extrasCapital(d) { return extrasOf(d).reduce(function (s, e) { return s + (e.paid < e.total ? Number(e.capital || 0) : 0); }, 0); }
+function usedOf(d) { return (d.balance > 0 ? Number(d.balance) : 0) + cuotasLeft(d) + extrasMonth(d); }
+function owedOf(d) { return (d.balance > 0 ? Number(d.balance) : 0) + cuotasLeft(d) + extrasCapital(d); }
+function markExtra(debtId, extraId) {
+  var d = state.debts.filter(function (x) { return x.id === debtId; })[0];
+  if (!d) return;
+  var e = extrasOf(d).filter(function (x) { return x.id === extraId; })[0];
+  if (!e || !extraPending(e)) return;
+  var marks = [{ id: e.id, prevPaid: e.paid, prevLast: e.lastPaid || '' }];
+  e.paid += 1; e.lastPaid = extraChargeMonth(e);
+  var amt = extraCharge(e);
+  var tx = { id: uid(), type: 'gasto', amount: amt, method: state.payForm.method || 'transferencia', category: 'Deudas',
+    description: 'Cuota ' + e.paid + ' de ' + e.total + ' · ' + (e.name || 'Extrafinanciamiento'), date: todayISO(), debtId: d.id, balanceBefore: d.balance, cuotaApplied: amt, cuotaMarks: marks };
+  state.transactions.push(tx);
+  persistAll();
+  showToast('Cargo de ' + fmtMoney(amt) + ' marcado como pagado', function () {
+    state.transactions = state.transactions.filter(function (t) { return t.id !== tx.id; });
+    undoCuotaMarks(d, marks);
+  });
+  render();
+}
+function openExtraDraft() { state.extraDraft = { name: '', monthly: '', insurance: '', day: '', total: '', paid: '0', capital: '', paidThis: false }; render(); }
+function closeExtraDraft() { state.extraDraft = null; render(); }
+function setExtraField(k, v) { state.extraDraft[k] = v; }
+function toggleExtraPaidThis(v) { state.extraDraft.paidThis = !!v; }
+function editExtraInForm(id) {
+  var e = (state.debtForm.extras || []).filter(function (x) { return x.id === id; })[0];
+  if (!e) return;
+  state.extraDraft = { name: e.name || '', monthly: String(e.monthly), insurance: e.insurance ? String(e.insurance) : '', day: String(e.day), total: String(e.total), paid: String(e.paid), capital: e.capital ? String(e.capital) : '', paidThis: e.lastPaid === extraChargeMonth(e), editId: id };
+  render();
+  var el = document.getElementById('extraBox'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+}
+function saveExtraToForm() {
+  var x = state.extraDraft, mo = parseFloat(x.monthly), ins = parseFloat(x.insurance || '0'), day = parseInt(x.day, 10), tot = parseInt(x.total, 10), pd = parseInt(x.paid || '0', 10), cap = parseFloat(x.capital || '0');
+  if (!(mo > 0) || !(ins >= 0) || !(day >= 1 && day <= 31) || !(tot > 0) || !(pd >= 0) || pd > tot || !(cap >= 0)) { flashError('extraBox'); return; }
+  var item = { id: x.editId || uid(), name: (x.name || '').trim(), monthly: r2(mo), insurance: r2(ins || 0), day: day, total: tot, paid: pd, capital: r2(cap || 0), lastPaid: '' };
+  item.lastPaid = x.paidThis ? extraChargeMonth(item) : '';
+  if (x.editId) state.debtForm.extras = (state.debtForm.extras || []).map(function (e) { return e.id === x.editId ? item : e; });
+  else state.debtForm.extras = (state.debtForm.extras || []).concat([item]);
+  state.extraDraft = null; render();
+}
+function removeExtraFromForm(id) { state.debtForm.extras = (state.debtForm.extras || []).filter(function (e) { return e.id !== id; }); render(); }
+function extrasFormHTML(df) {
+  var html = '<div class="label" style="margin:6px 0 8px;">Extrafinanciamiento</div>';
+  (df.extras || []).forEach(function (e) {
+    if (state.extraDraft && state.extraDraft.editId === e.id) return;
+    var left = Math.max(0, e.total - e.paid);
+    html += '<div class="between" style="padding:10px 12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;gap:10px;"><div style="min-width:0;"><p class="truncate" style="margin:0;font-weight:700;">' + escapeHtml(e.name || 'Extrafinanciamiento') + '</p>';
+    html += '<p class="muted small" style="margin:2px 0 0;">' + fmtMoney(extraCharge(e)) + ' el día ' + e.day + ' · ' + e.paid + ' de ' + e.total + ' pagadas' + (left ? ' · capital ' + fmtMoney(e.capital || 0) : ' · terminado') + '</p></div>';
+    html += '<div class="row" style="gap:12px;flex-shrink:0;"><button class="link-btn" style="padding:0;" onclick="editExtraInForm(\'' + e.id + '\')">Editar</button>';
+    html += '<button class="link-btn" style="padding:0;color:' + EXPENSE + ';" onclick="removeExtraFromForm(\'' + e.id + '\')">Quitar</button></div></div>';
+  });
+  var x = state.extraDraft;
+  if (x) {
+    var f = function (k, label, ph, mode) { return '<div><div class="label" style="margin-bottom:4px;font-size:11px;">' + label + '</div><input type="number" inputmode="' + (mode || 'decimal') + '" placeholder="' + ph + '" value="' + escapeHtml(x[k]) + '" oninput="setExtraField(\'' + k + '\',this.value)"></div>'; };
+    html += '<div id="extraBox" style="padding:12px;border:1px dashed var(--border);border-radius:14px;margin-bottom:10px;">';
+    html += '<input type="text" placeholder="Nombre (ej. Extra OLE)" value="' + escapeHtml(x.name) + '" oninput="setExtraField(\'name\',this.value)" style="margin-bottom:8px;">';
+    html += '<div class="grid-3" style="margin-bottom:8px;gap:6px;">' + f('monthly', 'Cuota al mes', '148.71') + f('insurance', 'Seguro', '0.00') + f('day', 'Día de cargo', '9', 'numeric') + '</div>';
+    html += '<div class="grid-3" style="margin-bottom:8px;gap:6px;">' + f('total', 'Cuotas', '24', 'numeric') + f('paid', 'Ya pagadas', '0', 'numeric') + f('capital', 'Capital que debe', '2000') + '</div>';
+    html += '<label class="row" style="gap:8px;margin:2px 0 10px;font-size:14px;cursor:pointer;"><input type="checkbox" style="width:20px;height:20px;"' + (x.paidThis ? ' checked' : '') + ' onchange="toggleExtraPaidThis(this.checked)"> Ya pagué el cargo de este mes</label>';
+    html += '<div class="grid-2"><button class="btn btn-ghost" onclick="closeExtraDraft()">Cancelar</button><button class="btn btn-pill" onclick="saveExtraToForm()">' + (x.editId ? 'Guardar' : 'Agregar') + '</button></div></div>';
+  } else {
+    html += '<button class="btn btn-ghost btn-block" style="margin-bottom:8px;" onclick="openExtraDraft()">+ Agregar extrafinanciamiento</button>';
+  }
+  html += '<p class="muted small" style="margin:0 0 12px;line-height:1.5;">El préstamo completo no baja su disponible. Desde el día de cargo, la cuota y el seguro de ese mes se suman a lo usado y a lo que le toca pagar, y se liberan al registrar el pago. Actualice el capital con su estado de cuenta.</p>';
+  return html;
+}
+function extrasSheetHTML(d) {
+  var es = extrasOf(d);
+  if (!es.length) return '';
+  var html = '<div style="margin:0 0 12px;">';
+  es.forEach(function (e) {
+    var left = Math.max(0, e.total - e.paid), pend = extraPending(e);
+    html += '<div style="padding:12px 14px;border:1px solid var(--border);border-radius:16px;margin-bottom:8px;">';
+    html += '<div class="between"><span style="font-weight:700;">' + escapeHtml(e.name || 'Extrafinanciamiento') + '</span><span class="mono" style="font-weight:700;">' + fmtMoney(extraCharge(e)) + '/mes</span></div>';
+    html += '<p class="muted small" style="margin:4px 0 0;">Cuota ' + fmtMoney(e.monthly) + (e.insurance > 0 ? ' + seguro ' + fmtMoney(e.insurance) : '') + ' · se carga el día ' + e.day + '</p>';
+    html += '<div class="progress" style="height:6px;margin:8px 0 6px;"><div class="progress-fill" style="width:' + (e.paid / e.total * 100) + '%;background:' + CARD_COLOR + ';"></div></div>';
+    html += '<p class="muted small" style="margin:0 0 ' + (left ? '10px' : '0') + ';">' + (left ? e.paid + ' de ' + e.total + ' pagadas · faltan ' + left + ' · capital ' + fmtMoney(e.capital || 0) : 'Terminado, ' + e.total + ' de ' + e.total + ' pagadas') + '</p>';
+    if (left) html += pend ? '<button class="btn btn-ghost btn-block" style="padding:10px;" onclick="markExtra(\'' + d.id + '\',\'' + e.id + '\')">Marcar cargo del ' + dayLabelOf(isoOf(extraChargeDate(e))) + ' pagado</button>' : '<p class="small" style="margin:0;color:' + INCOME + ';font-weight:700;">Cargo de este mes pagado. El próximo es el ' + dayLabelOf(isoOf(extraNextCharge(e))) + '.</p>';
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
 function r2(n) { return Math.round(n * 100) / 100; }
 function applyToCuotas(d, amt, marks) {
   // Usa 'amt' para marcar cuotas pendientes de este mes. Devuelve lo que usó.
@@ -707,10 +806,17 @@ function applyToCuotas(d, amt, marks) {
       c.paid += 1; c.lastPaid = cycleOf(d); used += Number(c.monthly);
     }
   });
+  extrasOf(d).forEach(function (e) {
+    if (!extraPending(e)) return;
+    if (amt - used + 0.009 >= extraCharge(e)) {
+      marks.push({ id: e.id, prevPaid: e.paid, prevLast: e.lastPaid || '' });
+      e.paid += 1; e.lastPaid = extraChargeMonth(e); used += extraCharge(e);
+    }
+  });
   return r2(used);
 }
 function undoCuotaMarks(d, marks) {
-  (marks || []).forEach(function (m) { cuotasOf(d).forEach(function (c) { if (c.id === m.id) { c.paid = m.prevPaid; c.lastPaid = m.prevLast; } }); });
+  (marks || []).forEach(function (m) { cuotasOf(d).concat(extrasOf(d)).forEach(function (c) { if (c.id === m.id) { c.paid = m.prevPaid; c.lastPaid = m.prevLast; } }); });
 }
 function markCuota(debtId, cuotaId) {
   var d = state.debts.filter(function (x) { return x.id === debtId; })[0];
@@ -852,9 +958,11 @@ function toggleWallet(id) {
 function walletCardHTML(d, i) {
   var sk = skinOf(d, i), col = CARD_SKINS[sk];
   var photo = cardPhotos[d.id];
-  var bal = owedOf(d), lim = Number(d.limit) || 0;
+  var bal = usedOf(d), lim = Number(d.limit) || 0;
   var disp = lim > 0 ? lim - bal : null;
   var cAct = cuotasOf(d).filter(function (c) { return c.paid < c.total; });
+  var eAct = extrasOf(d).filter(function (e) { return e.paid < e.total; });
+  var planLabel = [cAct.length ? (cAct.length === 1 ? '1 compra a cuotas' : cAct.length + ' compras a cuotas') : '', eAct.length ? (eAct.length === 1 ? '1 extra' : eAct.length + ' extras') : ''].filter(Boolean).join(' · ');
   var info = nextDueInfo(d);
   var bg = photo ? 'background-image:url(' + photo + ');background-color:' + col[0] + ';' : 'background:linear-gradient(135deg,' + col[0] + ',' + col[1] + ');';
   var html = '<div class="wcard' + (state.walletOpen === d.id ? ' open' : '') + '" data-id="' + d.id + '" role="button" tabindex="0" onclick="toggleWallet(\'' + d.id + '\')" style="' + bg + 'animation-delay:' + (i * 0.06) + 's;">';
@@ -862,7 +970,7 @@ function walletCardHTML(d, i) {
   else html += '<span class="wdeco" style="width:220px;height:220px;right:-70px;top:-90px;"></span><span class="wdeco" style="width:150px;height:150px;right:40px;bottom:-95px;opacity:.6;"></span>';
   html += '<div class="wtop"><span class="wname truncate">' + escapeHtml(d.name) + '</span><span class="wpill">' + (disp != null ? 'Disponible ' + fmtMoney(disp) : 'Debe ' + fmtMoney(bal)) + '</span></div>';
   if (!photo) html += '<span class="wchip"></span>';
-  if (cAct.length) html += '<div style="position:absolute;right:17px;top:58px;z-index:2;text-align:right;"><span class="wpill">' + (cAct.length === 1 ? '1 compra a cuotas' : cAct.length + ' compras a cuotas') + '</span><p style="margin:6px 2px 0;font-size:13px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.3);">Este mes ' + fmtMoney(toPay(d)) + '</p></div>';
+  if (planLabel) html += '<div style="position:absolute;right:17px;top:58px;z-index:2;text-align:right;"><span class="wpill">' + planLabel + '</span><p style="margin:6px 2px 0;font-size:13px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.3);">Este mes ' + fmtMoney(toPay(d)) + '</p></div>';
   html += '<div class="wbottom">';
   if (lim > 0) {
     var p = Math.min(100, bal / lim * 100);
@@ -881,7 +989,7 @@ function walletHTML(cards) {
   if (!cards.length) return '';
   var withLim = cards.filter(function (d) { return Number(d.limit) > 0; });
   var lim = withLim.reduce(function (s, d) { return s + Number(d.limit); }, 0);
-  var used = withLim.reduce(function (s, d) { return s + owedOf(d); }, 0);
+  var used = withLim.reduce(function (s, d) { return s + usedOf(d); }, 0);
   var html = '<div class="card">';
   if (withLim.length) {
     html += '<span class="label">Disponible en tarjetas</span>';
@@ -1157,7 +1265,7 @@ function nextDueInfo(d) {
   if (d.type === 'tarjeta') {
     if (!d.dueDate) return null;
     var cd = new Date(d.dueDate + 'T00:00:00');
-    var cleared = d.balance != null && d.balance <= 0 && cuotasMonth(d) <= 0;
+    var cleared = d.balance != null && d.balance <= 0 && cuotasMonth(d) <= 0 && extrasMonth(d) <= 0;
     return { due: cd, days: Math.round((cd - today) / 86400000), paid: cleared, card: true };
   }
   if (!d.day) return null;
@@ -1185,7 +1293,7 @@ function dueTextHTML(info) {
 }
 var ALERT_DAYS = 5;
 function isoOf(dt) { return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()); }
-function toPay(d) { return d.type === 'tarjeta' ? r2((d.balance > 0 ? Number(d.balance) : 0) + cuotasMonth(d)) : d.amount; }
+function toPay(d) { return d.type === 'tarjeta' ? r2((d.balance > 0 ? Number(d.balance) : 0) + cuotasMonth(d) + extrasMonth(d)) : d.amount; }
 function dueSoon() {
   return upcomingDebts().filter(function (x) { return x.info && !x.info.paid && x.info.days <= ALERT_DAYS && (x.info.days >= 0 || x.info.card); });
 }
@@ -1626,6 +1734,7 @@ function debtFormHTML() {
     }
     html += '<p class="muted small" style="margin:0 0 12px;line-height:1.5;">Use solo el frente y tape el número antes de tomarla. Nunca suba el reverso, que tiene el código. La app además vuelve borrosa la parte de abajo, y la foto se queda solo en este teléfono.</p>';
     html += cuotasFormHTML(df);
+    html += extrasFormHTML(df);
     html += '<p class="muted small" style="margin:-2px 0 10px;">Le aviso en el Resumen cuando falten ' + ALERT_DAYS + ' días o menos.</p>';
   } else {
   html += '<div class="grid-2" style="margin-bottom:10px;">';
@@ -1783,9 +1892,10 @@ function sheetHTML() {
     if (!d) return '';
     body += '<p style="font-size:18px;font-weight:700;margin:0 0 2px;text-align:center;">' + escapeHtml(d.name) + '</p>';
     body += '<p class="muted" style="text-align:center;margin:0 0 14px;">' + (d.type === 'tarjeta'
-      ? ('Debe ' + fmtMoney(owedOf(d)) + (d.dueDate ? ' · vence el ' + dayLabelOf(d.dueDate) : '') + (cuotasOf(d).length ? '<br>Este mes le toca ' + fmtMoney(toPay(d)) + (cuotasMonth(d) > 0 && d.balance > 0 ? ' (saldo ' + fmtMoney(d.balance) + ' + cuotas ' + fmtMoney(cuotasMonth(d)) + ')' : '') : ''))
+      ? ('Debe ' + fmtMoney(owedOf(d)) + (d.dueDate ? ' · vence el ' + dayLabelOf(d.dueDate) : '') + (cuotasOf(d).length || extrasOf(d).length ? '<br>Este mes le toca ' + fmtMoney(toPay(d)) + (cuotasMonth(d) + extrasMonth(d) > 0 && d.balance > 0 ? ' (saldo ' + fmtMoney(d.balance) + ' + cuotas ' + fmtMoney(cuotasMonth(d) + extrasMonth(d)) + ')' : '') : ''))
       : (fmtMoney(d.amount) + ' al mes' + (d.day ? ' · día ' + d.day : '') + (d.balance > 0 ? ' · debe ' + fmtMoney(d.balance) : ''))) + '</p>';
     body += cuotasSheetHTML(d);
+    body += extrasSheetHTML(d);
     if (d.type !== 'variable') body += '<button class="sheet-item" style="color:' + GOLD + ';" onclick="openPay(\'' + d.id + '\')">' + icon('check', 18) + ' Registrar un pago</button>';
     body += '<button class="sheet-item" onclick="startEditDebt(\'' + d.id + '\')">' + icon('pencil', 18) + ' Editar</button>';
     body += '<button class="sheet-item" style="color:' + EXPENSE + ';" onclick="deleteDebt(\'' + d.id + '\')">' + icon('trash', 18) + ' Borrar</button>';
@@ -1794,7 +1904,7 @@ function sheetHTML() {
     if (!pd) return '';
     var pf = state.payForm;
     body += '<p style="font-size:18px;font-weight:700;margin:0 0 4px;text-align:center;">Pago de ' + escapeHtml(pd.name) + '</p>';
-    body += '<p class="muted small" style="text-align:center;margin:0 0 14px;">Se guarda como gasto de hoy' + (hasBalance(pd) && pd.balance != null ? ' y baja lo que debe' : '') + '.' + (cuotasMonth(pd) > 0 ? ' Lo que pase del saldo marca las cuotas de este mes.' : '') + '</p>';
+    body += '<p class="muted small" style="text-align:center;margin:0 0 14px;">Se guarda como gasto de hoy' + (hasBalance(pd) && pd.balance != null ? ' y baja lo que debe' : '') + '.' + (cuotasMonth(pd) + extrasMonth(pd) > 0 ? ' Lo que pase del saldo marca las cuotas y cargos de este mes.' : '') + '</p>';
     body += '<div id="payBox" class="row" style="justify-content:center;gap:4px;margin-bottom:14px;"><span class="mono" style="font-size:28px;color:var(--muted);">$</span><input class="amount-input mono" type="number" inputmode="decimal" value="' + escapeHtml(pf.amount) + '" oninput="setPayAmount(this.value)" style="color:' + GOLD + ';"></div>';
     body += '<div class="grid-3" style="margin-bottom:16px;">';
     METODOS.forEach(function (m) {
