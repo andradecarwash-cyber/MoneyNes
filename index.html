@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-23-ahorro-plan-3">
+<meta name="moneynes-version" content="2026-12-23-vencidos">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -687,8 +687,17 @@ function paymentsOf(debt, y, m) {
   });
 }
 function paidThisMonth(debt) {
-  var now = new Date();
-  return paymentsOf(debt, now.getFullYear(), now.getMonth() + 1).length > 0;
+  var now = new Date(), ym = now.getFullYear() + '-' + pad2(now.getMonth() + 1);
+  return paymentsOf(debt, now.getFullYear(), now.getMonth() + 1).length > 0 || (debt.paidMarks || []).indexOf(ym) >= 0;
+}
+function markPaidMonth(id) {
+  var d = state.debts.filter(function (x) { return x.id === id; })[0];
+  if (!d) return;
+  var now = new Date(), ym = now.getFullYear() + '-' + pad2(now.getMonth() + 1);
+  d.paidMarks = (d.paidMarks || []).concat([ym]);
+  state.sheet = null; persistAll();
+  showToast(d.name + ': marcado como pagado este mes', function () { d.paidMarks = (d.paidMarks || []).filter(function (x) { return x !== ym; }); });
+  render();
 }
 function openPay(id) {
   var d = state.debts.filter(function (x) { return x.id === id; })[0];
@@ -1474,14 +1483,14 @@ function nextDueInfo(d) {
     due = new Date(y, m + 1, Math.min(d.day, dim2));
   }
   var days = Math.round((due - today) / 86400000);
-  return { due: due, days: days, paid: paid };
+  return { due: due, days: days, paid: paid, overdue: !paid && days < 0 };
 }
 function dueTextHTML(info) {
   if (!info) return '<span class="muted small">Sin fecha fija</span>';
   var red = function (t) { return '<span class="pill" style="background:' + EXPENSE + '22;color:' + EXPENSE + ';">' + t + '</span>'; };
   var when = dayLabelOf(isoOf(info.due));
   if (info.paid) return '<span class="pill" style="background:' + INCOME + '22;color:' + INCOME + ';">' + (info.card ? 'Pagada' : 'Pagado este mes') + '</span>';
-  if (info.days < 0) return info.card ? red('Venció el ' + when) : '<span class="pill" style="background:' + GOLD + '22;color:' + GOLD + ';">El día ' + info.due.getDate() + ' ya pasó</span>';
+  if (info.days < 0) return red('Venció el ' + when);
   if (info.days === 0) return red('Vence hoy');
   if (info.days === 1) return red('Vence mañana, ' + when);
   if (info.days <= ALERT_DAYS) return red('Faltan ' + info.days + ' días · ' + when);
@@ -1491,7 +1500,7 @@ var ALERT_DAYS = 5;
 function isoOf(dt) { return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()); }
 function toPay(d) { return d.type === 'tarjeta' ? r2((d.balance > 0 ? Number(d.balance) : 0) + cuotasMonth(d) + extrasMonth(d)) : d.amount; }
 function dueSoon() {
-  return upcomingDebts().filter(function (x) { return x.info && !x.info.paid && x.info.days <= ALERT_DAYS && (x.info.days >= 0 || x.info.card); });
+  return upcomingDebts().filter(function (x) { return x.info && !x.info.paid && x.info.days <= ALERT_DAYS; });
 }
 function upcomingDebts() {
   return state.debts.filter(function (d) { return d.type === 'deuda' || d.type === 'fijo' || d.type === 'tarjeta'; })
@@ -1559,9 +1568,11 @@ function renderAgregar() {
 }
 
 function pendingHTML() {
-  var list = upcomingDebts().filter(function (x) { return x.info && !x.info.paid && (x.info.days >= 0 || x.info.card); });
+  var list = upcomingDebts().filter(function (x) { return x.info && (!x.info.paid || !x.info.card); })
+    .map(function (x) { return x.info.paid ? { d: x.d, info: { due: x.info.due, days: x.info.days, paid: false, overdue: false } } : x; })
+    .sort(function (a, b) { return a.info.days - b.info.days; });
   if (!list.length) return '';
-  var urgent = list.filter(function (x) { return x.info.days <= ALERT_DAYS; });
+  var urgent = list.filter(function (x) { return x.info.days <= ALERT_DAYS && !x.info.overdue; });
   var html = '<div class="card"' + (urgent.length ? ' style="border-color:' + EXPENSE + '88;"' : '') + '>';
   html += '<div class="between" style="margin-bottom:2px;"><span class="label">Pagos pendientes</span><button class="link-btn" onclick="setTab(\'deudas\')">Ver todos</button></div>';
   if (urgent.length) {
@@ -1570,7 +1581,8 @@ function pendingHTML() {
   }
   list.slice(0, 4).forEach(function (x) {
     html += '<div class="between" style="padding:11px 0;border-top:1px solid var(--line);"><div style="min-width:0;"><p class="truncate" style="margin:0 0 3px;font-weight:700;">' + escapeHtml(x.d.name) + ' · <span class="mono">' + fmtMoney(toPay(x.d)) + '</span></p>' + dueTextHTML(x.info) + '</div>';
-    html += '<button class="chip" style="flex-shrink:0;' + (x.info.days <= ALERT_DAYS ? 'color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';' : 'color:' + GOLD + ';border-color:' + GOLD + '88;') + '" onclick="openPay(\'' + x.d.id + '\')">Pagar</button></div>';
+    if (x.info.overdue) html += '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><button class="chip" style="color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';" onclick="openPay(\'' + x.d.id + '\')">Pagar</button><button class="link-btn" style="padding:0;font-size:13px;" onclick="markPaidMonth(\'' + x.d.id + '\')">Ya lo pagué</button></div></div>';
+    else html += '<button class="chip" style="flex-shrink:0;' + (x.info.days <= ALERT_DAYS ? 'color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';' : 'color:' + GOLD + ';border-color:' + GOLD + '88;') + '" onclick="openPay(\'' + x.d.id + '\')">Pagar</button></div>';
   });
   if (list.length > 4) html += '<p class="muted small" style="margin:6px 0 0;">Y ' + (list.length - 4) + ' más en Deudas.</p>';
   html += '</div>';
@@ -2359,6 +2371,7 @@ function sheetHTML() {
     body += cuotasSheetHTML(d);
     body += extrasSheetHTML(d);
     if (d.type !== 'variable') body += '<button class="sheet-item" style="color:' + GOLD + ';" onclick="openPay(\'' + d.id + '\')">' + icon('check', 18) + ' Registrar un pago</button>';
+    if ((d.type === 'deuda' || d.type === 'fijo') && d.day && !paidThisMonth(d)) body += '<button class="sheet-item" onclick="markPaidMonth(\'' + d.id + '\')">' + icon('check', 18) + ' Ya lo pagué este mes</button>';
     body += '<button class="sheet-item" onclick="startEditDebt(\'' + d.id + '\')">' + icon('pencil', 18) + ' Editar</button>';
     body += '<button class="sheet-item" style="color:' + EXPENSE + ';" onclick="deleteDebt(\'' + d.id + '\')">' + icon('trash', 18) + ' Borrar</button>';
   } else if (s.kind === 'pay') {
