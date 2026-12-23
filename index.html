@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-23-ahorro-plan">
+<meta name="moneynes-version" content="2026-12-23-ahorro-plan-3">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -1613,7 +1613,7 @@ function renderInicio() {
   html += '<span class="v animated-num" data-anim-key="gasMes" data-anim-target="' + gasMes + '">' + fmtMoney(animState.gasMes !== undefined ? animState.gasMes : gasMes) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;">' + (budget > 0 ? Math.round(gasMes / budget * 100) + '% del presupuesto' : 'Este mes') + '</span>';
   html += '<div style="margin-top:auto;padding-top:10px;">' + sparklineSVG(days.length > 1 ? days : [0, days[0] || 0], T.bar) + '</div></button>';
   html += '<button class="tile" style="background:var(--peach);color:var(--peach-ink);" onclick="setTab(\'ahorro\')"><div class="between"><span class="t">Ahorro</span>' + icon('outArrow', 16) + '</div>';
-  html += '<span class="v animated-num" data-anim-key="savedTile" data-anim-target="' + saved + '">' + fmtMoney(animState.savedTile !== undefined ? animState.savedTile : saved) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;" class="truncate">' + (provList().length ? (planDueTotal() > 0 ? 'Le toca ' + fmtMoney(planDueTotal()) + ' en ' + ymLabel(planTargetYM(), true) : 'Al día con su plan') : 'Arme su plan') + '</span>';
+  html += '<span class="v animated-num" data-anim-key="savedTile" data-anim-target="' + saved + '">' + fmtMoney(animState.savedTile !== undefined ? animState.savedTile : saved) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;" class="truncate">' + (provList().length ? (planDueInfo().amount > 0 ? 'Le toca ' + fmtMoney(planDueInfo().amount) + ' el ' + planDueInfo().when : 'Al día con su plan') : 'Arme su plan') + '</span>';
   html += '<div style="margin-top:auto;padding-top:10px;display:flex;align-items:center;gap:8px;"><span class="pillsel" style="padding:4px 10px;">' + (target > 0 ? Math.min(100, Math.round(saved / target * 100)) + '%' : 'Meta') + '</span><span style="margin-left:auto;opacity:.9;">' + icon('target', 30) + '</span></div></button>';
   html += '</div>';
 
@@ -2010,7 +2010,8 @@ function ymLabel(ym, short) { var a = ym.split('-'); var mn = MESES[Number(a[1])
 function defaultStart() { var t = new Date(), ym = curYM(); return t.getDate() >= 20 ? nextYM(ym) : ym; }
 function savPlan() {
   var s = state.savings;
-  if (!s.plan) s.plan = { account: '', rate: 0, source: 'efectivo', day: 15, start: defaultStart() };
+  if (!s.plan) s.plan = { account: '', rate: 0, source: 'efectivo', day: 15, mode: 'split', start: defaultStart() };
+  if (!s.plan.mode) s.plan.mode = 'split';
   return s.plan;
 }
 function provStartDefault() { var p = savPlan(); return ymNum(p.start) > ymNum(curYM()) ? p.start : curYM(); }
@@ -2046,7 +2047,18 @@ function removeDeposit(id) {
 }
 function migrateSavings() {
   var s = state.savings;
-  if (!s || s.v2) return false;
+  if (!s) return false;
+  if (s.v2 && !s.v3) {
+    var drop = depositsList().filter(function (d) { return d.source === 'inicial' && d.date <= '2026-12-23'; });
+    if (drop.length) {
+      var ids = drop.map(function (d) { return d.id; });
+      s.legacyDeposits = (s.legacyDeposits || []).concat(drop);
+      s.deposits = s.deposits.filter(function (d) { return ids.indexOf(d.id) < 0; });
+      provList().forEach(function (p) { p.entries = (p.entries || []).filter(function (e) { return ids.indexOf(e.depositId) < 0; }); });
+    }
+    s.v3 = true; return true;
+  }
+  if (s.v2) return false;
   try { if (!window.MONEYNES_DEMO && !localStorage.getItem('moneynes_ahorro_antes_v2')) localStorage.setItem('moneynes_ahorro_antes_v2', JSON.stringify({ savedAt: new Date().toISOString(), savings: s })); } catch (e) {}
   if (!Array.isArray(s.provisions)) s.provisions = [];
   var pl = savPlan();
@@ -2055,12 +2067,8 @@ function migrateSavings() {
   if (s.name && Number(s.target) > 0) s.provisions.push({ id: uid(), name: s.name, target: Number(s.target), months: 12, start: pl.start, entries: [] });
   s.provisions.forEach(function (p) { if (!p.entries || !p.entries.length) { if (ymNum(p.start || pl.start) < ymNum(pl.start)) p.start = pl.start; } });
   var old = (s.entries || []).slice();
-  if (old.length && !s.provisions.length) {
-    var tot = old.reduce(function (a, e) { return a + Number(e.amount); }, 0);
-    s.provisions.push({ id: uid(), name: 'Ahorro', target: r2(Math.max(tot, 100)), months: 12, start: pl.start, entries: [] });
-  }
-  old.forEach(function (e) { if (Number(e.amount) !== 0) addDeposit(Number(e.amount), 'inicial', e.date); });
-  s.entries = []; s.name = ''; s.target = 0; s.v2 = true;
+  if (old.length) s.legacyEntries = old;
+  s.entries = []; s.name = ''; s.target = 0; s.v2 = true; s.v3 = true;
   return true;
 }
 function savedTotal() { return r2(provList().reduce(function (t, p) { return t + provSaved(p); }, 0)); }
@@ -2072,8 +2080,21 @@ function sourceLabel(s) { return s === 'cuenta' ? 'su cuenta' : s === 'inicial' 
 function planTargetYM() { var p = savPlan(); return ymNum(curYM()) < ymNum(p.start) ? p.start : curYM(); }
 function planDueTotal() { return r2(provList().reduce(function (t, p) { var inf = provInfo(p); return t + (inf.done ? 0 : inf.due); }, 0)); }
 function planMonthlyTotal() { return r2(provList().reduce(function (t, p) { var inf = provInfo(p); return t + (inf.done ? 0 : inf.monthly); }, 0)); }
+function lastDayOf(ym) { var a = ym.split('-'); return new Date(Number(a[0]), Number(a[1]), 0).getDate(); }
+function planDueInfo() {
+  var pl = savPlan(), tym = planTargetYM(), due = planDueTotal(), mt = planMonthlyTotal(), mon = MESES[Number(tym.split('-')[1]) - 1].slice(0, 3).toLowerCase();
+  var d15 = '15 ' + mon, dEnd = lastDayOf(tym) + ' ' + mon;
+  if (pl.mode === 'fin') return { amount: due, when: dEnd, label: '' };
+  if (pl.mode === 'split') {
+    var half = r2(mt / 2);
+    if (due > half + 0.005) return { amount: r2(due - half), when: d15, label: 'Primera quincena' };
+    return { amount: due, when: dEnd, label: 'Segunda quincena' };
+  }
+  return { amount: due, when: d15, label: '' };
+}
+function modeLabel(m) { return m === 'fin' ? 'el último día del mes' : m === 'split' ? 'mitad el 15 y mitad a fin de mes' : 'el 15 de cada mes'; }
 function placeDue() {
-  var amt = planDueTotal(); if (!(amt > 0)) return;
+  var amt = planDueInfo().amount; if (!(amt > 0)) return;
   var bt = document.getElementById('apartarBtn'); pendingCoin = bt ? bt.getBoundingClientRect() : null;
   var dep = addDeposit(amt, savPlan().source, todayISO());
   persistAll();
@@ -2082,7 +2103,7 @@ function placeDue() {
 }
 function openDeposit(only) {
   var inf = only ? provInfo(provById(only)) : null;
-  state.depDraft = { amount: only ? (inf.due > 0 ? String(inf.due) : '') : (planDueTotal() > 0 ? String(planDueTotal()) : ''), source: savPlan().source || 'efectivo', date: todayISO(), only: only || '' };
+  state.depDraft = { amount: only ? (inf.due > 0 ? String(inf.due) : '') : (planDueInfo().amount > 0 ? String(planDueInfo().amount) : ''), source: savPlan().source || 'efectivo', date: todayISO(), only: only || '' };
   state.sheet = { kind: 'deposit' }; render();
 }
 function setDep(k, v, rr) { state.depDraft[k] = v; if (rr) render(); }
@@ -2102,13 +2123,13 @@ function deleteDeposit(id) {
   showToast('Aporte borrado', function () { state.savings.deposits = snap.deposits; state.savings.provisions = snap.provisions; });
   render();
 }
-function openPlan() { var p = savPlan(); state.planDraft = { account: p.account || '', rate: p.rate ? String(p.rate) : '', source: p.source || 'efectivo', day: String(p.day || 15), start: p.start }; state.sheet = { kind: 'plan' }; render(); }
+function openPlan() { var p = savPlan(); state.planDraft = { account: p.account || '', rate: p.rate ? String(p.rate) : '', source: p.source || 'efectivo', day: String(p.day || 15), mode: p.mode || 'split', start: p.start }; state.sheet = { kind: 'plan' }; render(); }
 function setPlanField(k, v, rr) { state.planDraft[k] = v; if (rr) render(); }
 function savePlan() {
   var x = state.planDraft, rate = x.rate === '' ? 0 : parseFloat(String(x.rate).replace(',', '.')), day = parseInt(x.day, 10);
   if (!(rate >= 0 && rate <= 100) || !(day >= 1 && day <= 31) || !/^\d{4}-\d{2}$/.test(x.start || '')) { flashError('planBox'); return; }
   var p = savPlan(), oldStart = p.start;
-  p.account = (x.account || '').trim(); p.rate = rate; p.source = x.source; p.day = day; p.start = x.start;
+  p.account = (x.account || '').trim(); p.rate = rate; p.source = x.source; p.day = day; p.mode = x.mode || 'split'; p.start = x.start;
   if (oldStart !== p.start) provList().forEach(function (v) { if (v.start === oldStart || ymNum(v.start) < ymNum(p.start)) v.start = p.start; });
   state.sheet = null; persistAll(); showToast('Plan guardado'); render();
 }
@@ -2136,20 +2157,19 @@ function renderAhorro() {
     html += '<button class="btn btn-pill" style="padding:13px 22px;" onclick="openProvForm()">Agregar provisión</button></div></div>';
     return html;
   }
-  var tym = planTargetYM(), due = planDueTotal(), acc = pl.account || 'su ahorro';
-  var a = tym.split('-'), dd = Math.min(pl.day || 15, new Date(Number(a[0]), Number(a[1]), 0).getDate());
-  var dueDate = dd + ' ' + MESES[Number(a[1]) - 1].slice(0, 3).toLowerCase();
+  var tym = planTargetYM(), di = planDueInfo(), due = di.amount, acc = pl.account || 'su ahorro';
+  var dueDate = di.when;
   html += '<div class="soft" id="goalCard" style="background:var(--peach);color:var(--peach-ink);">';
   html += '<div class="between"><span style="font-size:12px;font-weight:800;letter-spacing:.08em;">' + ymLabel(tym).toUpperCase() + (ymNum(tym) > ymNum(curYM()) ? ' · EMPIEZA' : '') + '</span><button class="icon-btn" style="width:34px;height:34px;background:var(--chip-bg);border:none;color:inherit;" onclick="openPlan()" aria-label="Ajustes del plan">' + icon('pencil', 14) + '</button></div>';
   if (due > 0) {
-    html += '<p style="margin:10px 0 0;font-size:15px;font-weight:700;">Coloque en ' + escapeHtml(acc) + '</p>';
+    html += '<p style="margin:10px 0 0;font-size:15px;font-weight:700;">' + (di.label ? di.label + ': c' : 'C') + 'oloque en ' + escapeHtml(acc) + '</p>';
     html += '<p class="big animated-num" data-anim-key="planDue" data-anim-target="' + due + '" style="margin:2px 0 2px;">' + fmtMoney(animState.planDue !== undefined ? animState.planDue : due) + '</p>';
     html += '<p style="margin:0 0 14px;font-size:14px;font-weight:600;opacity:.85;">Toca el ' + dueDate + ' · sale de ' + sourceLabel(pl.source) + ' y baja su disponible</p>';
     html += '<div class="grid-2"><button class="btn btn-ghost" style="border-color:currentColor;color:inherit;" onclick="openDeposit()">Otro monto</button><button class="btn btn-pill" id="apartarBtn" onclick="placeDue()">Ya lo coloqué</button></div>';
   } else {
     var nxt = nextYM(tym), nm = planMonthlyTotal();
     html += '<p style="margin:10px 0 2px;font-size:22px;font-weight:800;">' + ymLabel(tym).replace(/^./, function (c) { return c.toUpperCase(); }) + ' ya está cubierto</p>';
-    html += '<p style="margin:0 0 14px;font-size:14px;font-weight:600;opacity:.85;">' + (nm > 0 ? 'En ' + ymLabel(nxt) + ' le toca ' + fmtMoney(nm) + ', el ' + Math.min(pl.day || 15, 28) + '.' : 'Todas sus provisiones están completas.') + '</p>';
+    html += '<p style="margin:0 0 14px;font-size:14px;font-weight:600;opacity:.85;">' + (nm > 0 ? 'En ' + ymLabel(nxt) + ' le toca ' + fmtMoney(nm) + ', ' + modeLabel(pl.mode).replace(' de cada mes', '') + '.' : 'Todas sus provisiones están completas.') + '</p>';
     html += '<button class="btn btn-ghost btn-block" style="border-color:currentColor;color:inherit;" onclick="openDeposit()">Colocar otro monto</button>';
   }
   html += '</div>';
@@ -2224,8 +2244,11 @@ function provSheetHTML(s) {
     body += '<div><div class="label" style="margin-bottom:6px;">Tasa anual %</div><input type="number" inputmode="decimal" placeholder="3.5" value="' + escapeHtml(x2.rate) + '" oninput="setPlanField(\'rate\',this.value)"></div></div>';
     body += '<div class="label" style="margin-bottom:6px;">De dónde sale cada mes</div><div class="chips" style="margin-bottom:12px;">';
     [['efectivo', 'Efectivo'], ['cuenta', 'Su cuenta']].forEach(function (o) { body += '<button class="chip' + (x2.source === o[0] ? ' on' : '') + '" onclick="setPlanField(\'source\',\'' + o[0] + '\',true)">' + o[1] + '</button>'; });
-    body += '</div><div class="grid-2" style="margin-bottom:16px;"><div><div class="label" style="margin-bottom:6px;">Día para colocarlo</div><input type="number" inputmode="numeric" placeholder="15" value="' + escapeHtml(x2.day) + '" oninput="setPlanField(\'day\',this.value)"></div>';
-    body += '<div><div class="label" style="margin-bottom:6px;">Empieza en</div><input type="month" value="' + escapeHtml(x2.start) + '" onchange="setPlanField(\'start\',this.value)"></div></div>';
+    body += '</div><div class="label" style="margin-bottom:6px;">Cuándo lo coloca</div><div class="chips" style="margin-bottom:6px;">';
+    [['d15', 'El 15'], ['fin', 'Fin de mes'], ['split', 'Mitad y mitad']].forEach(function (o) { body += '<button class="chip' + (x2.mode === o[0] ? ' on' : '') + '" onclick="setPlanField(\'mode\',\'' + o[0] + '\',true)">' + o[1] + '</button>'; });
+    var mtot = planMonthlyTotal();
+    body += '</div><p class="muted small" style="margin:0 0 12px;">' + (x2.mode === 'split' ? 'Coloca ' + fmtMoney(r2(mtot / 2)) + ' el 15 y ' + fmtMoney(r2(mtot - r2(mtot / 2))) + ' el último día.' : 'Coloca ' + fmtMoney(mtot) + ' ' + modeLabel(x2.mode) + '.') + '</p>';
+    body += '<div class="label" style="margin-bottom:6px;">Empieza en</div><input type="month" value="' + escapeHtml(x2.start) + '" onchange="setPlanField(\'start\',this.value)" style="margin-bottom:16px;">';
     body += '<button class="btn btn-block btn-pill" onclick="savePlan()">Guardar plan</button></div>';
   }
   return body;
