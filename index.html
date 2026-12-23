@@ -1087,6 +1087,154 @@ function addSaving(sign) {
 function openGoalForm() { state.goalDraft = { name: state.savings.name || '', target: state.savings.target ? String(state.savings.target) : '' }; state.sheet = { kind: 'goal' }; render(); }
 function setGoalName(v) { state.goalDraft.name = v; }
 function setGoalTarget(v) { state.goalDraft.target = v; }
+/* ---- Provisiones ---- */
+function provList() { return Array.isArray(state.savings.provisions) ? state.savings.provisions : []; }
+function provById(id) { return provList().filter(function (p) { return p.id === id; })[0]; }
+function ymNum(ym) { var a = (ym || '').split('-'); return Number(a[0]) * 12 + Number(a[1]) - 1; }
+function curYM() { var t = new Date(); return t.getFullYear() + '-' + pad2(t.getMonth() + 1); }
+function provSaved(p) { return r2((p.entries || []).reduce(function (s, e) { return s + Number(e.amount); }, 0)); }
+function provMonthly(p) { return p.months > 0 ? Number(p.target) / p.months : Number(p.target); }
+function provInfo(p) {
+  var saved = provSaved(p), target = Number(p.target), monthly = provMonthly(p);
+  var elapsed = Math.max(1, Math.min(p.months, ymNum(curYM()) - ymNum(p.start) + 1));
+  var expected = Math.min(target, monthly * elapsed);
+  var due = r2(Math.max(0, Math.min(target - saved, expected - saved)));
+  var endN = ymNum(p.start) + p.months - 1, endD = new Date(Math.floor(endN / 12), endN % 12, 1);
+  return { saved: saved, target: target, monthly: monthly, expected: expected, due: due, done: saved >= target - 0.005,
+    behind: r2(expected - saved) > 0.005 && ymNum(curYM()) > ymNum(p.start) ? r2(expected - monthly - saved) : 0,
+    pct: target > 0 ? Math.min(100, Math.max(0, saved / target * 100)) : 0, end: MESES[endD.getMonth()].slice(0, 3).toLowerCase() + ' ' + endD.getFullYear() };
+}
+function provGain(p) { var r = Number(p.rate) || 0; return r > 0 ? Math.max(0, provSaved(p)) * r / 100 / 12 : 0; }
+function provAccounts() {
+  var seen = {}, out = [];
+  provList().forEach(function (p) { var w = (p.where || '').trim(); if (w && !seen[w.toLowerCase()]) { seen[w.toLowerCase()] = 1; out.push({ where: w, rate: Number(p.rate) || 0 }); } });
+  return out;
+}
+function useProvAccount(i) { var a = provAccounts()[i]; if (!a) return; state.provDraft.where = a.where; state.provDraft.rate = a.rate ? String(a.rate) : ''; render(); }
+var PROV_IDEAS = [['Regalos de Navidad', 300, 12], ['Emergencias', 600, 6], ['Viaje', 1000, 12]];
+function openProvForm(id) {
+  var p = id ? provById(id) : null;
+  state.provDraft = p ? { name: p.name, target: String(p.target), months: String(p.months), where: p.where || '', rate: p.rate ? String(p.rate) : '', editId: p.id } : { name: '', target: '', months: '12', where: '', rate: '', editId: null };
+  state.sheet = { kind: 'provForm' }; render();
+}
+function useProvIdea(i) { var x = PROV_IDEAS[i]; state.provDraft.name = x[0]; state.provDraft.target = String(x[1]); state.provDraft.months = String(x[2]); render(); }
+function setProvField(k, v) {
+  state.provDraft[k] = v;
+  var t = parseFloat(state.provDraft.target), m = parseInt(state.provDraft.months, 10), el = document.getElementById('provHint');
+  if (el) el.textContent = t > 0 && m > 0 ? 'Le toca apartar ' + fmtMoney(t / m) + ' al mes.' : 'Ponga la meta y los meses para ver cuánto apartar.';
+}
+function saveProv() {
+  var x = state.provDraft, t = parseFloat(x.target), m = parseInt(x.months, 10), n = (x.name || '').trim();
+  var where = (x.where || '').trim(), rate = x.rate === '' || x.rate == null ? 0 : parseFloat(String(x.rate).replace(',', '.'));
+  if (!n || !(t > 0) || !(m >= 1 && m <= 120) || !(rate >= 0 && rate <= 100)) { flashError('provBox'); return; }
+  if (!Array.isArray(state.savings.provisions)) state.savings.provisions = [];
+  if (x.editId) {
+    state.savings.provisions.forEach(function (p) { if (p.id === x.editId) { p.name = n; p.target = r2(t); p.months = m; p.where = where; p.rate = rate; } });
+    showToast('Provisión guardada');
+  } else {
+    state.savings.provisions.push({ id: uid(), name: n, target: r2(t), months: m, where: where, rate: rate, start: curYM(), entries: [] });
+    showToast(n + ' agregada');
+  }
+  state.sheet = null; persistAll(); render();
+}
+function deleteProv(id) {
+  var list = provList(), idx = -1, removed = null;
+  list.forEach(function (p, i) { if (p.id === id) { idx = i; removed = p; } });
+  if (!removed) return;
+  list.splice(idx, 1); state.sheet = null; persistAll();
+  showToast(removed.name + ' quitada', function () { provList().splice(idx, 0, removed); });
+  render();
+}
+function openProv(id) { var p = provById(id); if (!p) return; var inf = provInfo(p); state.provAmt = inf.due > 0 ? String(inf.due) : ''; state.sheet = { kind: 'prov', id: id }; render(); }
+function setProvAmt(v) { state.provAmt = v; }
+function pickProvAmt(v) { state.provAmt = String(r2(v)); render(); }
+function moveProv(sign) {
+  var p = provById(state.sheet && state.sheet.id), amt = parseFloat(state.provAmt);
+  if (!p || !(amt > 0)) { flashError('provAmtBox'); return; }
+  var e = { id: uid(), date: todayISO(), amount: r2(sign * amt) };
+  p.entries = (p.entries || []).concat([e]);
+  state.provAmt = ''; state.sheet = null; persistAll();
+  showToast((sign > 0 ? 'Apartó ' : 'Sacó ') + fmtMoney(amt) + ' de ' + p.name, function () { p.entries = p.entries.filter(function (x) { return x.id !== e.id; }); });
+  render();
+}
+function deleteProvEntry(pid, eid) {
+  var p = provById(pid); if (!p) return;
+  var idx = -1, removed = null;
+  (p.entries || []).forEach(function (e, i) { if (e.id === eid) { idx = i; removed = e; } });
+  if (!removed) return;
+  p.entries.splice(idx, 1); persistAll();
+  showToast('Movimiento borrado', function () { p.entries.splice(idx, 0, removed); });
+  render();
+}
+function provisionsHTML() {
+  var list = provList();
+  var html = '<div><div class="between" style="margin-bottom:8px;"><p class="sec-title" style="margin:0;">Provisiones</p><button class="link-btn" style="padding:0;" onclick="openProvForm()">+ Agregar</button></div>';
+  if (!list.length) {
+    html += '<div class="card"><p style="margin:0 0 6px;font-weight:700;">Guarde poco a poco para lo que ya sabe que viene</p><p class="muted small" style="margin:0 0 12px;">Por ejemplo, $300 para regalos de Navidad en 12 meses son $25 al mes. La app le dice cuánto apartar y cómo va.</p><button class="btn btn-pill btn-block" onclick="openProvForm()">Agregar una provisión</button></div></div>';
+    return html;
+  }
+  var dueTot = 0, savedTot = 0, targetTot = 0, gainTot = 0;
+  list.forEach(function (p) { var inf = provInfo(p); dueTot += inf.done ? 0 : inf.due; savedTot += inf.saved; targetTot += inf.target; gainTot += provGain(p); });
+  html += '<div class="soft" style="background:var(--hero);color:var(--hero-ink);margin-bottom:12px;"><span style="font-size:12px;font-weight:800;letter-spacing:.08em;">LE TOCA APARTAR ESTE MES</span>';
+  html += '<p class="big animated-num" data-anim-key="provDue" data-anim-target="' + r2(dueTot) + '" style="margin:6px 0 2px;">' + fmtMoney(animState.provDue !== undefined ? animState.provDue : r2(dueTot)) + '</p>';
+  html += '<p style="margin:0;font-size:14px;font-weight:600;opacity:.85;">Lleva ' + fmtMoney(savedTot) + ' de ' + fmtMoney(targetTot) + ' en ' + list.length + (list.length === 1 ? ' provisión' : ' provisiones') + '</p>' + (list.some(function (p) { return p.rate > 0; }) ? '<p style="margin:4px 0 0;font-size:14px;font-weight:700;">Generan unos ' + fmtMoney(gainTot) + ' al mes en intereses (estimado)</p>' : '') + '</div>';
+  html += '<div class="space-y">';
+  list.forEach(function (p) {
+    var inf = provInfo(p);
+    var pill = inf.done ? ['Completa', INCOME] : (inf.behind > 0 ? ['Atrasada ' + fmtMoney(inf.behind), EXPENSE] : ['Al día', INCOME]);
+    html += '<button class="card" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;" onclick="openProv(\'' + p.id + '\')">';
+    html += '<div class="between" style="gap:10px;"><span class="truncate" style="font-weight:800;font-size:16px;">' + escapeHtml(p.name) + '</span><span class="pill" style="background:' + pill[1] + '22;color:' + pill[1] + ';flex-shrink:0;">' + pill[0] + '</span></div>';
+    html += '<p class="muted small" style="margin:4px 0 ' + (p.where || p.rate ? '2px' : '10px') + ';">' + fmtMoney(inf.monthly) + ' al mes · termina en ' + inf.end + '</p>';
+    if (p.where || p.rate) html += '<p class="small" style="margin:0 0 10px;font-weight:600;">' + (p.where ? 'En ' + escapeHtml(p.where) : 'Guardado') + (p.rate ? ' · ' + p.rate + '% anual · genera unos ' + fmtMoney(provGain(p)) + ' al mes' : '') + '</p>';
+    html += '<div class="progress" style="height:8px;"><div class="progress-fill" style="width:' + inf.pct + '%;background:' + GOLD + ';"></div></div>';
+    html += '<div class="between" style="margin-top:8px;font-size:14px;"><span>Lleva <b class="mono">' + fmtMoney(inf.saved) + '</b> de ' + fmtMoney(inf.target) + '</span><span style="font-weight:700;">' + (inf.done ? '¡Lista!' : (inf.due > 0 ? 'Este mes ' + fmtMoney(inf.due) : 'Este mes listo')) + '</span></div>';
+    html += '</button>';
+  });
+  html += '</div></div>';
+  return html;
+}
+function provSheetHTML(s) {
+  var body = '';
+  if (s.kind === 'provForm') {
+    var x = state.provDraft || { name: '', target: '', months: '12' };
+    var t = parseFloat(x.target), m = parseInt(x.months, 10);
+    body += '<div id="provBox"><p style="font-size:18px;font-weight:800;margin:0 0 12px;">' + (x.editId ? 'Editar provisión' : 'Nueva provisión') + '</p>';
+    if (!x.editId) { body += '<div class="chips" style="margin-bottom:12px;">'; PROV_IDEAS.forEach(function (it, i) { body += '<button class="chip" onclick="useProvIdea(' + i + ')">' + it[0] + '</button>'; }); body += '</div>'; }
+    body += '<div class="label" style="margin-bottom:6px;">Para qué es</div><input type="text" placeholder="Ej. Regalos de Navidad" value="' + escapeHtml(x.name) + '" oninput="setProvField(\'name\',this.value)" style="margin-bottom:12px;">';
+    body += '<div class="grid-2" style="margin-bottom:10px;"><div><div class="label" style="margin-bottom:6px;">Cuánto necesita</div><input type="number" inputmode="decimal" placeholder="300" value="' + escapeHtml(x.target) + '" oninput="setProvField(\'target\',this.value)"></div>';
+    body += '<div><div class="label" style="margin-bottom:6px;">En cuántos meses</div><input type="number" inputmode="numeric" placeholder="12" value="' + escapeHtml(x.months) + '" oninput="setProvField(\'months\',this.value)"></div></div>';
+    var accs = provAccounts();
+    body += '<div class="label" style="margin-bottom:6px;">Dónde la guarda (opcional)</div>';
+    if (accs.length) { body += '<div class="chips" style="margin-bottom:8px;">'; accs.forEach(function (a, i) { body += '<button class="chip' + ((x.where || '').toLowerCase() === a.where.toLowerCase() ? ' on' : '') + '" onclick="useProvAccount(' + i + ')">' + escapeHtml(a.where) + (a.rate ? ' · ' + a.rate + '%' : '') + '</button>'; }); body += '</div>'; }
+    body += '<div class="grid-2" style="margin-bottom:6px;"><div><input type="text" placeholder="Ej. Multimoney" value="' + escapeHtml(x.where || '') + '" oninput="setProvField(\'where\',this.value)"></div>';
+    body += '<div><input type="number" inputmode="decimal" placeholder="Tasa anual %" value="' + escapeHtml(x.rate || '') + '" oninput="setProvField(\'rate\',this.value)"></div></div>';
+    body += '<p class="muted small" style="margin:0 0 12px;">Lo que genera es un estimado: lo que lleva por la tasa, entre 12. El banco puede calcularlo distinto.</p>';
+    body += '<p id="provHint" class="small" style="margin:0 0 16px;font-weight:700;">' + (t > 0 && m > 0 ? 'Le toca apartar ' + fmtMoney(t / m) + ' al mes.' : 'Ponga la meta y los meses para ver cuánto apartar.') + '</p>';
+    body += '<button class="btn btn-block btn-pill" onclick="saveProv()">' + (x.editId ? 'Guardar cambios' : 'Agregar provisión') + '</button>';
+    if (x.editId) body += '<button class="sheet-item" style="color:' + EXPENSE + ';margin-top:8px;" onclick="deleteProv(\'' + x.editId + '\')">' + icon('trash', 18) + ' Quitar provisión</button>';
+    body += '</div>';
+  } else if (s.kind === 'prov') {
+    var p = provById(s.id); if (!p) return '';
+    var inf = provInfo(p);
+    body += '<p style="font-size:18px;font-weight:800;margin:0 0 2px;text-align:center;">' + escapeHtml(p.name) + '</p>';
+    body += '<p class="muted" style="text-align:center;margin:0 0 ' + (p.where || p.rate ? '2px' : '14px') + ';">Lleva ' + fmtMoney(inf.saved) + ' de ' + fmtMoney(inf.target) + ' · ' + fmtMoney(inf.monthly) + ' al mes</p>';
+    if (p.where || p.rate) body += '<p class="small" style="text-align:center;margin:0 0 14px;font-weight:600;">' + (p.where ? 'En ' + escapeHtml(p.where) : '') + (p.rate ? (p.where ? ' · ' : '') + p.rate + '% anual · unos ' + fmtMoney(provGain(p)) + ' al mes' : '') + '</p>';
+    body += '<div id="provAmtBox" class="row" style="justify-content:center;gap:4px;margin-bottom:12px;"><span class="mono" style="font-size:28px;color:var(--muted);">$</span><input class="amount-input mono" type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(state.provAmt || '') + '" oninput="setProvAmt(this.value)"></div>';
+    body += '<div class="chips" style="justify-content:center;margin-bottom:14px;">';
+    if (inf.due > 0) body += '<button class="chip" onclick="pickProvAmt(' + inf.due + ')">Le toca ' + fmtMoney(inf.due) + '</button>';
+    if (Math.abs(inf.monthly - inf.due) > 0.01) body += '<button class="chip" onclick="pickProvAmt(' + r2(inf.monthly) + ')">Cuota ' + fmtMoney(inf.monthly) + '</button>';
+    body += '</div><div class="grid-2" style="margin-bottom:12px;"><button class="btn btn-ghost" onclick="moveProv(-1)">Sacar</button><button class="btn btn-pill" onclick="moveProv(1)">Apartar</button></div>';
+    var ents = (p.entries || []).slice().reverse();
+    if (ents.length) {
+      body += '<div class="label" style="margin:6px 0 4px;">Movimientos</div>';
+      ents.slice(0, 8).forEach(function (e) {
+        body += '<div class="between" style="padding:8px 0;border-top:1px solid var(--line);"><span>' + (e.amount > 0 ? 'Apartó' : 'Sacó') + ' <span class="muted small">' + dayLabelOf(e.date) + '</span></span><span class="row" style="gap:6px;"><span class="mono" style="font-weight:700;color:' + (e.amount > 0 ? INCOME : 'var(--text)') + ';">' + (e.amount > 0 ? '+' : '−') + fmtMoney(Math.abs(e.amount)) + '</span><button class="icon-btn" style="width:30px;height:30px;border:none;background:none;" onclick="deleteProvEntry(\'' + p.id + '\',\'' + e.id + '\')" aria-label="Borrar">' + icon('trash', 14) + '</button></span></div>';
+      });
+    }
+    body += '<button class="sheet-item" style="margin-top:8px;" onclick="openProvForm(\'' + p.id + '\')">' + icon('pencil', 18) + ' Editar o quitar</button>';
+  }
+  return body;
+}
 function saveGoal() {
   var t = parseFloat(state.goalDraft.target);
   var n = (state.goalDraft.name || '').trim();
@@ -1819,6 +1967,7 @@ function renderAhorro() {
   [10, 25, 50, 100].forEach(function (v) { html += '<button class="chip' + (Number(state.saveAmt) === v ? ' on' : '') + '" onclick="pickSaveAmt(' + v + ')">$' + v + '</button>'; });
   html += '</div><div class="grid-2"><button class="btn btn-ghost" onclick="addSaving(-1)">Sacar</button><button class="btn btn-pill" id="apartarBtn" onclick="addSaving(1)">Apartar</button></div>';
   html += '<p class="muted small" style="margin:10px 0 0;">Esto solo lleva la cuenta de lo que guarda. No cuenta como gasto.</p></div>';
+  html += provisionsHTML();
   var ents = (sv.entries || []).slice().reverse();
   if (ents.length) {
     html += '<div><p class="sec-title" style="margin-bottom:4px;">Lo que ha guardado</p><div class="card" style="padding:6px 14px;">';
@@ -1921,6 +2070,9 @@ function sheetHTML() {
     body += '<button class="btn btn-block btn-pill" onclick="closeSheet()">Listo</button>';
   } else if (s.kind === 'add') {
     body += renderAgregar();
+  } else if (s.kind === 'provForm' || s.kind === 'prov') {
+    body += provSheetHTML(s);
+    if (!body) return '';
   } else if (s.kind === 'goal') {
     var gd = state.goalDraft || { name: '', target: '' };
     body += '<div id="goalBox"><p style="font-size:18px;font-weight:800;margin:0 0 12px;">Su meta de ahorro</p>';
