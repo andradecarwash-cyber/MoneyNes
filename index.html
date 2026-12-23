@@ -124,6 +124,25 @@
   @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
   .shake { animation: shake .3s; }
   @keyframes shake { 10%,90%{transform:translateX(-1px)} 20%,80%{transform:translateX(2px)} 30%,50%,70%{transform:translateX(-4px)} 40%,60%{transform:translateX(4px)} }
+  .wallet { position: relative; padding-bottom: 4px; }
+  .wcard { position: relative; height: 204px; border-radius: 20px; padding: 15px 17px; color: #fff; overflow: hidden; cursor: pointer; box-shadow: 0 -2px 10px rgba(0,0,0,.10), 0 10px 24px rgba(0,0,0,.16); background-size: cover; background-position: center; transition: margin-top .42s cubic-bezier(.2,.8,.2,1), transform .3s ease; -webkit-tap-highlight-color: transparent; }
+  .wcard + .wcard { margin-top: -142px; }
+  .wcard.open + .wcard { margin-top: 14px; }
+  .wcard .wtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; position: relative; z-index: 2; }
+  .wcard .wname { font-size: 17px; font-weight: 800; letter-spacing: .01em; text-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .wcard .wpill { flex-shrink: 0; background: rgba(0,0,0,.32); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 800; }
+  .wcard .wchip { position: absolute; left: 17px; top: 64px; width: 40px; height: 30px; border-radius: 7px; background: linear-gradient(135deg, #f6e3a1, #caa64c 60%, #f3dc8e); opacity: .92; z-index: 2; }
+  .wcard .wchip::after { content: ''; position: absolute; inset: 7px 9px; border: 1.5px solid rgba(90,60,0,.35); border-radius: 4px; }
+  .wcard .wbottom { position: absolute; left: 17px; right: 17px; bottom: 14px; z-index: 2; }
+  .wcard .wbar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.28); overflow: hidden; margin: 6px 0 8px; }
+  .wcard .wbar span { display: block; height: 100%; border-radius: 99px; background: #fff; }
+  .wcard .wact { border: none; background: rgba(255,255,255,.22); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 800; font-family: inherit; cursor: pointer; }
+  .wcard .wdeco { position: absolute; border-radius: 50%; background: rgba(255,255,255,.10); z-index: 1; }
+  .wcard .wshade { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(0,0,0,.38), rgba(0,0,0,.06) 38%, rgba(0,0,0,.62)); }
+  .page-enter .wallet .wcard { animation: rise .5s cubic-bezier(.2,.8,.2,1) both; }
+  .skins { display: flex; gap: 8px; flex-wrap: wrap; }
+  .skins button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+  .skins button.on { border-color: var(--text); }
   @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
   @keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } 35% { box-shadow: 0 0 0 4px var(--chip-bg), 0 6px 18px rgba(0,0,0,.18); } 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); } }
   @keyframes barpop { 0% { transform: scaleY(.6); } 55% { transform: scaleY(1.12); } 100% { transform: scaleY(1); } }
@@ -387,7 +406,8 @@ var state = {
   sheet: null,
   toast: null,
   form: { type: 'gasto', method: 'efectivo', category: CATEGORIAS_GASTO[0], date: todayISO(), amount: '', desc: '', editId: null },
-  debtForm: { type: 'tarjeta', name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', editId: null },
+  debtForm: { type: 'tarjeta', name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, editId: null },
+  walletOpen: null,
   payForm: { amount: '', method: 'transferencia' }
 };
 var animState = {};
@@ -559,7 +579,7 @@ function computePayoffDate(debt, meses) {
   return addMonths(next, meses - 1);
 }
 function openDebtForm() {
-  state.debtForm = { type: state.debtForm.type || 'tarjeta', name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', editId: null };
+  state.debtForm = { type: state.debtForm.type || 'tarjeta', name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, editId: null };
   state.showDebtForm = true; render();
   var el = document.getElementById('debtNameInput'); if (el) el.focus();
 }
@@ -567,7 +587,7 @@ function closeDebtForm() { state.showDebtForm = false; state.debtForm.editId = n
 function startEditDebt(id) {
   var d = state.debts.filter(function (x) { return x.id === id; })[0];
   if (!d) return;
-  state.debtForm = { type: d.type || 'deuda', name: d.name, amount: d.amount ? String(d.amount) : '', balance: d.balance != null ? String(d.balance) : '', day: d.day ? String(d.day) : '', dueDate: d.dueDate || '', notes: d.notes || '', editId: d.id };
+  state.debtForm = { type: d.type || 'deuda', name: d.name, amount: d.amount ? String(d.amount) : '', balance: d.balance != null ? String(d.balance) : '', day: d.day ? String(d.day) : '', dueDate: d.dueDate || '', notes: d.notes || '', limit: d.limit ? String(d.limit) : '', skin: d.skin || '', photo: null, editId: d.id };
   state.showDebtForm = true; state.sheet = null;
   render(); window.scrollTo(0, 0);
 }
@@ -584,17 +604,22 @@ function submitDebt() {
     day: isCard ? (df.dueDate ? parseInt(df.dueDate.split('-')[2], 10) : null) : (df.day ? parseInt(df.day, 10) : null),
     notes: (df.notes || '').trim()
   };
-  if (isCard) data.dueDate = df.dueDate;
+  if (isCard) { data.dueDate = df.dueDate; var lm = parseFloat(df.limit); data.limit = lm > 0 ? lm : null; data.skin = df.skin || ''; }
+  var photoId = df.editId || null;
   if (df.editId) {
     state.debts.forEach(function (d) { if (d.id === df.editId) { for (var k in data) d[k] = data[k]; } });
     showToast('Cambios guardados');
   } else {
-    data.id = uid();
+    data.id = uid(); photoId = data.id;
     state.debts.push(data);
     showToast(name + ' agregado');
   }
+  if (isCard && df.photo !== null && photoId) {
+    if (df.photo) cardPhotos[photoId] = df.photo; else delete cardPhotos[photoId];
+    if (!savePhotos()) { delete cardPhotos[photoId]; showToast('No cupo la foto en el teléfono'); }
+  }
   persistAll();
-  state.debtForm = { type: df.type, name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', editId: null };
+  state.debtForm = { type: df.type, name: '', amount: '', balance: '', day: '', dueDate: '', notes: '', limit: '', skin: '', photo: null, editId: null };
   state.showDebtForm = false;
   render();
 }
@@ -604,8 +629,9 @@ function deleteDebt(id) {
   if (!removed) return;
   state.debts.splice(idx, 1);
   state.sheet = null;
+  var oldPhoto = cardPhotos[id]; if (oldPhoto) { delete cardPhotos[id]; savePhotos(); }
   persistAll();
-  showToast(removed.name + ' borrado', function () { state.debts.splice(idx, 0, removed); });
+  showToast(removed.name + ' borrado', function () { state.debts.splice(idx, 0, removed); if (oldPhoto) { cardPhotos[id] = oldPhoto; savePhotos(); } });
   render();
 }
 function paymentsOf(debt, y, m) {
@@ -653,6 +679,108 @@ function submitPay() {
 function savedTotal() { return (state.savings.entries || []).reduce(function (t, e) { return t + Number(e.amount); }, 0); }
 function setSaveAmt(v) { state.saveAmt = v; }
 function pickSaveAmt(v) { state.saveAmt = String(v); render(); }
+var CARD_SKINS = {
+  grafito: ['#2a2c33', '#565a66'], vino: ['#561627', '#b0405a'], oceano: ['#0f355e', '#3584c9'], bosque: ['#163f31', '#3f9271'],
+  ambar: ['#6e420c', '#d9a03e'], lila: ['#35245f', '#8f6fdb'], coral: ['#7e2c20', '#e5826a'], plata: ['#6f7580', '#c4cad3']
+};
+var SKIN_ORDER = ['oceano', 'vino', 'grafito', 'bosque', 'lila', 'ambar', 'coral', 'plata'];
+function skinOf(d, i) { return CARD_SKINS[d.skin] ? d.skin : SKIN_ORDER[i % SKIN_ORDER.length]; }
+var cardPhotos = loadPhotos();
+function loadPhotos() { try { return JSON.parse(localStorage.getItem('moneynes_card_photos') || '{}') || {}; } catch (e) { return {}; } }
+function savePhotos() {
+  if (window.MONEYNES_DEMO) return true;
+  try { localStorage.setItem('moneynes_card_photos', JSON.stringify(cardPhotos)); return true; } catch (e) { return false; }
+}
+function photoFromFile(file, done) {
+  if (!file || !/^image\//.test(file.type || 'image/')) { done(null); return; }
+  var fr = new FileReader();
+  fr.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var W = 640, H = 404;
+      var c = document.createElement('canvas'); c.width = W; c.height = H;
+      var x = c.getContext('2d');
+      var r = Math.max(W / img.width, H / img.height);
+      var w = img.width * r, h = img.height * r;
+      x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      // Borra la parte de abajo (número, vencimiento, nombre): se vuelve cuadritos.
+      var top = Math.round(H * 0.38), bh = H - top;
+      var s = document.createElement('canvas'); s.width = 16; s.height = Math.max(2, Math.round(16 * bh / W));
+      var sx = s.getContext('2d');
+      sx.drawImage(c, 0, top, W, bh, 0, 0, s.width, s.height);
+      x.imageSmoothingEnabled = true;
+      x.drawImage(s, 0, 0, s.width, s.height, 0, top, W, bh);
+      done(c.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = function () { done(null); };
+    img.src = fr.result;
+  };
+  fr.onerror = function () { done(null); };
+  fr.readAsDataURL(file);
+}
+function pickCardPhoto(input) {
+  var f = input.files && input.files[0];
+  photoFromFile(f, function (url) {
+    if (!url) { showToast('No se pudo leer esa foto'); render(); return; }
+    state.debtForm.photo = url; render();
+  });
+}
+function removeCardPhoto() { state.debtForm.photo = ''; render(); }
+function setDebtLimit(v) { state.debtForm.limit = v; }
+function setDebtSkin(k) { state.debtForm.skin = k; render(); }
+function toggleWallet(id) {
+  state.walletOpen = state.walletOpen === id ? null : id;
+  var els = document.querySelectorAll('.wcard');
+  for (var i = 0; i < els.length; i++) els[i].classList.toggle('open', els[i].getAttribute('data-id') === state.walletOpen);
+}
+function walletCardHTML(d, i) {
+  var sk = skinOf(d, i), col = CARD_SKINS[sk];
+  var photo = cardPhotos[d.id];
+  var bal = Math.max(0, Number(d.balance) || 0), lim = Number(d.limit) || 0;
+  var disp = lim > 0 ? lim - bal : null;
+  var info = nextDueInfo(d);
+  var bg = photo ? 'background-image:url(' + photo + ');background-color:' + col[0] + ';' : 'background:linear-gradient(135deg,' + col[0] + ',' + col[1] + ');';
+  var html = '<div class="wcard' + (state.walletOpen === d.id ? ' open' : '') + '" data-id="' + d.id + '" role="button" tabindex="0" onclick="toggleWallet(\'' + d.id + '\')" style="' + bg + 'animation-delay:' + (i * 0.06) + 's;">';
+  if (photo) html += '<span class="wshade"></span>';
+  else html += '<span class="wdeco" style="width:220px;height:220px;right:-70px;top:-90px;"></span><span class="wdeco" style="width:150px;height:150px;right:40px;bottom:-95px;opacity:.6;"></span>';
+  html += '<div class="wtop"><span class="wname truncate">' + escapeHtml(d.name) + '</span><span class="wpill">' + (disp != null ? 'Disponible ' + fmtMoney(disp) : 'Debe ' + fmtMoney(bal)) + '</span></div>';
+  if (!photo) html += '<span class="wchip"></span>';
+  html += '<div class="wbottom">';
+  if (lim > 0) {
+    var p = Math.min(100, bal / lim * 100);
+    html += '<div class="between" style="font-size:13px;font-weight:700;"><span>Usado ' + fmtMoney(bal) + ' de ' + fmtMoney(lim) + '</span><span>' + Math.round(p) + '%</span></div>';
+    html += '<div class="wbar"><span style="width:' + p + '%;' + (p >= 90 ? 'background:#ffb4a8;' : '') + '"></span></div>';
+  } else {
+    html += '<p style="margin:0 0 8px;font-size:13px;font-weight:700;opacity:.9;">Sin límite puesto · debe ' + fmtMoney(bal) + '</p>';
+  }
+  var dueT = info ? (info.paid ? 'Pagada' : (info.days < 0 ? 'Venció el ' + dayLabelOf(d.dueDate) : info.days === 0 ? 'Paga hoy' : info.days === 1 ? 'Paga mañana' : 'Paga el ' + dayLabelOf(d.dueDate))) : 'Sin fecha';
+  var hot = info && !info.paid && info.days <= 5;
+  html += '<div class="between"><span class="wpill"' + (hot ? ' style="background:rgba(214,60,45,.85);"' : '') + '>' + dueT + '</span><button class="wact" onclick="event.stopPropagation();openSheet(\'debt\',\'' + d.id + '\')">Pagar o editar</button></div>';
+  html += '</div></div>';
+  return html;
+}
+function walletHTML(cards) {
+  if (!cards.length) return '';
+  var withLim = cards.filter(function (d) { return Number(d.limit) > 0; });
+  var lim = withLim.reduce(function (s, d) { return s + Number(d.limit); }, 0);
+  var used = withLim.reduce(function (s, d) { return s + Math.max(0, Number(d.balance) || 0); }, 0);
+  var html = '<div class="card">';
+  if (withLim.length) {
+    html += '<span class="label">Disponible en tarjetas</span>';
+    html += '<p class="big animated-num" data-anim-key="walletDisp" data-anim-target="' + (lim - used) + '" style="margin:4px 0 12px;">' + fmtMoney(animState.walletDisp !== undefined ? animState.walletDisp : lim - used) + '</p>';
+    html += '<div class="between" style="font-size:14px;padding:8px 0;border-top:1px solid var(--line);"><span class="muted">Límite total</span><span class="mono" style="font-weight:700;">' + fmtMoney(lim) + '</span></div>';
+    html += '<div class="between" style="font-size:14px;padding:8px 0 0;border-top:1px solid var(--line);"><span class="muted">Usado</span><span class="mono" style="font-weight:700;"><span class="muted" style="font-weight:600;">' + (lim > 0 ? Math.round(used / lim * 100) : 0) + '%</span>  ' + fmtMoney(used) + '</span></div>';
+    if (withLim.length < cards.length) html += '<p class="muted small" style="margin:10px 0 0;">' + (cards.length - withLim.length) + (cards.length - withLim.length === 1 ? ' tarjeta no tiene' : ' tarjetas no tienen') + ' límite puesto. Toque una y luego Pagar o editar para ponerlo.</p>';
+  } else {
+    html += '<span class="label">Sus tarjetas</span>';
+    html += '<p style="margin:6px 0 0;font-size:14px;">Ponga el límite de cada tarjeta para ver cuánto le queda disponible. Toque una tarjeta y luego Pagar o editar.</p>';
+  }
+  html += '</div>';
+  html += '<div class="wallet">';
+  cards.forEach(function (d, i) { html += walletCardHTML(d, i); });
+  html += '</div>';
+  return html;
+}
 function reduceMotion() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
 var pendingCoin = null;
 var prevBlocksOn = null;
@@ -758,8 +886,10 @@ function resetAll() {
   var before = { transactions: state.transactions, debts: state.debts, budgets: state.budgets, incomeGoals: state.incomeGoals, savings: state.savings };
   state.transactions = []; state.debts = []; state.budgets = {}; state.incomeGoals = {}; state.savings = { name: '', target: 0, entries: [] };
   state.sheet = null; state.resetText = '';
+  var beforePhotos = cardPhotos; cardPhotos = {}; savePhotos();
   persistAll();
   showToast('Se borraron todos los datos', function () {
+    cardPhotos = beforePhotos; savePhotos();
     state.transactions = before.transactions; state.debts = before.debts; state.budgets = before.budgets; state.incomeGoals = before.incomeGoals; state.savings = before.savings;
   });
   render();
@@ -1361,7 +1491,22 @@ function debtFormHTML() {
     html += '<div class="grid-2" style="margin-bottom:10px;">';
     html += '<div><div class="label" style="margin-bottom:6px;">A pagar</div><input type="number" inputmode="decimal" placeholder="Saldo" value="' + escapeHtml(df.balance) + '" oninput="setDebtBalance(this.value)"></div>';
     html += '<div><div class="label" style="margin-bottom:6px;">Fecha de pago</div><input type="date" value="' + escapeHtml(df.dueDate) + '" onchange="setDebtDueDate(this.value)"></div></div>';
-    html += '<div style="margin-bottom:10px;"><input type="number" inputmode="decimal" placeholder="Pago mínimo (opcional)" value="' + escapeHtml(df.amount) + '" oninput="setDebtAmount(this.value)"></div>';
+    html += '<div class="grid-2" style="margin-bottom:10px;">';
+    html += '<div><div class="label" style="margin-bottom:6px;">Límite</div><input type="number" inputmode="decimal" placeholder="Ej. 1000" value="' + escapeHtml(df.limit || '') + '" oninput="setDebtLimit(this.value)"></div>';
+    html += '<div><div class="label" style="margin-bottom:6px;">Pago mínimo</div><input type="number" inputmode="decimal" placeholder="Opcional" value="' + escapeHtml(df.amount) + '" oninput="setDebtAmount(this.value)"></div></div>';
+    var curPhoto = df.photo !== null ? df.photo : (df.editId ? (cardPhotos[df.editId] || '') : '');
+    html += '<div class="label" style="margin:4px 0 8px;">Color de la tarjeta</div><div class="skins" style="margin-bottom:12px;">';
+    SKIN_ORDER.forEach(function (k) { html += '<button class="' + (df.skin === k ? 'on' : '') + '" style="background:linear-gradient(135deg,' + CARD_SKINS[k][0] + ',' + CARD_SKINS[k][1] + ');" onclick="setDebtSkin(\'' + k + '\')" aria-label="Color ' + k + '"></button>'; });
+    html += '</div>';
+    html += '<div class="label" style="margin:4px 0 8px;">Foto de su tarjeta (opcional)</div>';
+    if (curPhoto) {
+      html += '<div class="row" style="gap:10px;margin-bottom:8px;"><span style="width:86px;height:54px;border-radius:9px;background:url(' + curPhoto + ') center/cover;flex-shrink:0;"></span>';
+      html += '<label class="btn btn-ghost" style="padding:9px 12px;font-size:14px;cursor:pointer;">Cambiar<input type="file" accept="image/*" style="display:none;" onchange="pickCardPhoto(this)"></label>';
+      html += '<button class="link-btn" style="color:' + EXPENSE + ';" onclick="removeCardPhoto()">Quitar</button></div>';
+    } else {
+      html += '<label class="btn btn-ghost btn-block" style="margin-bottom:8px;cursor:pointer;">Subir foto del frente<input type="file" accept="image/*" style="display:none;" onchange="pickCardPhoto(this)"></label>';
+    }
+    html += '<p class="muted small" style="margin:0 0 12px;line-height:1.5;">Use solo el frente y tape el número antes de tomarla. Nunca suba el reverso, que tiene el código. La app además vuelve borrosa la parte de abajo, y la foto se queda solo en este teléfono.</p>';
     html += '<p class="muted small" style="margin:-2px 0 10px;">Le aviso en el Resumen cuando falten ' + ALERT_DAYS + ' días o menos.</p>';
   } else {
   html += '<div class="grid-2" style="margin-bottom:10px;">';
@@ -1472,7 +1617,7 @@ function renderDeudas() {
   if (state.debts.length === 0 && !state.showDebtForm) {
     html += '<div class="card">' + emptyState('landmark', 'Agregue sus tarjetas, deudas y gastos fijos para ver cuándo toca pagar cada uno.') + '</div>';
   }
-  html += debtListHTML('Tarjetas de crédito', sorted(tarjetas), CARD_COLOR);
+  if (tarjetas.length) html += '<p class="sec-title" style="margin:6px 0 -4px;">Tarjetas de crédito</p>' + walletHTML(sorted(tarjetas));
   html += debtListHTML('Préstamos y créditos', sorted(deudas), GOLD);
   html += debtListHTML('Gastos fijos', sorted(fijos), FIJO_COLOR);
   html += debtListHTML('Gastos variables', variables, VAR_COLOR);
