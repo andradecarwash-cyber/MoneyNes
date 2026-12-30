@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-30-plan-quincena">
+<meta name="moneynes-version" content="2026-12-30-quincena-marcar">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -1665,7 +1665,7 @@ function renderInicio() {
   if (notes.length) html += '<p class="muted small" style="margin-top:8px;margin-left:4px;margin-right:4px;line-height:1.45;">' + notes.join(' ') + '</p>';
   html += scoreMiniHTML();
   html += arrancaHTML();
-  var arrIds = arrancaItems(qk).filter(function (it) { return it.group === 'Deudas' && !it.ignored && !it.done; }).map(function (it) { return it.key.slice(4); });
+  var arrIds = arrListShown(qk) ? arrancaItems(qk).filter(function (it) { return it.group === 'Deudas' && !it.ignored && !it.done; }).map(function (it) { return it.key.slice(4); }) : [];
 
   if (!state.form.editId) html += pendingHTML(arrIds);
 
@@ -2608,6 +2608,20 @@ function arrSave(amt) {
   openDeposit();
   if (amt > 0) { state.depDraft.amount = String(amt); render(); }
 }
+function arrMarkOf(k) { var s = qPlanRaw(k).started; return s === true || s === false || s === 'skip' ? s : null; }
+function arrListShown(k) {
+  var items = arrancaItems(k), vis = items.filter(function (it) { return !it.ignored; });
+  var mark = arrMarkOf(k);
+  if (!vis.length || mark === true || mark === 'skip') return false;
+  return mark === false || vis.some(function (it) { return !it.done; });
+}
+function arrMark(v) {
+  var k = curQKey(), plan = qPlanEdit(k), before = plan.started;
+  if (v == null) delete plan.started; else plan.started = v;
+  persistAll();
+  showToast(v === true ? 'Quincena marcada como arrancada' : v === 'skip' ? 'Esta quincena no aplica' : 'Quincena desmarcada', function () { var p2 = qPlanEdit(k); if (before === undefined) delete p2.started; else p2.started = before; });
+  render();
+}
 function arrIgnore(key, on) {
   var k = curQKey(), plan = qPlanEdit(k), list = plan.ignored || [];
   plan.ignored = on ? list.concat(list.indexOf(key) >= 0 ? [] : [key]) : list.filter(function (x) { return x !== key; });
@@ -2624,9 +2638,14 @@ function arrancaHTML() {
   var vis = items.filter(function (it) { return !it.ignored; });
   var pend = vis.filter(function (it) { return !it.done; }), nIgn = items.length - vis.length;
   if (!items.length) return '';
-  if (!pend.length) {
-    if (!vis.length) return '<div class="card row" style="gap:10px;padding:12px 16px;"><span class="muted small" style="flex:1;">Quitó todo de la lista de esta quincena.</span><button class="link-btn" onclick="arrShowIgnored()">Mostrar</button></div>';
-    return '<div class="card row arr-done" style="gap:12px;padding:14px 16px;"><span class="arr-check">' + icon('check', 16) + '</span><div style="flex:1;min-width:0;"><p style="margin:0;font-weight:800;">Quincena arrancada</p><p class="muted small" style="margin:2px 0 0;">Ya apartó todo lo de su plan para la ' + qLabel(k).toLowerCase() + '.</p></div></div>';
+  var mark = arrMarkOf(k);
+  if (mark === true || mark === 'skip' || (mark !== false && !pend.length && vis.length)) {
+    var skip = mark === 'skip';
+    var msg = skip ? 'Marcó que en la ' + qLabel(k).toLowerCase() + ' no sigue el plan. No cuenta contra su puntaje.' : (pend.length ? 'La marcó como arrancada.' : 'Ya apartó todo lo de su plan para la ' + qLabel(k).toLowerCase() + '.');
+    return '<div class="card row arr-done" style="gap:12px;padding:14px 16px;"><span class="arr-check"' + (skip ? ' style="background:var(--muted2);"' : '') + '>' + icon(skip ? 'x' : 'check', 16) + '</span><div style="flex:1;min-width:0;"><p style="margin:0;font-weight:800;">' + (skip ? 'Esta quincena no aplica' : 'Quincena arrancada') + '</p><p class="muted small" style="margin:2px 0 0;">' + msg + '</p></div><button class="chip" style="flex-shrink:0;" onclick="arrMark(false)">Desmarcar</button></div>';
+  }
+  if (!pend.length && !vis.length) {
+    return '<div class="card row" style="gap:10px;padding:12px 16px;"><span class="muted small" style="flex:1;">Quitó todo de la lista de esta quincena.</span><button class="link-btn" onclick="arrShowIgnored()">Mostrar</button></div>';
   }
   var closed = state.arrClosed;
   var html = '<div class="card arr">';
@@ -2647,6 +2666,7 @@ function arrancaHTML() {
       });
     });
     if (nIgn) html += '<button class="link-btn" style="padding:12px 0 0;" onclick="arrShowIgnored()">' + nIgn + (nIgn === 1 ? ' ignorado' : ' ignorados') + ' · Mostrar</button>';
+    html += '<div class="row" style="gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap;"><button class="chip" onclick="arrMark(true)">' + icon('check', 14) + ' Marcar arrancada</button><button class="chip" onclick="arrMark(\'skip\')">Esta quincena no aplica</button></div>';
   }
   html += '</div>';
   return html;
@@ -2700,9 +2720,11 @@ function scoreFor(y, m) {
   // 2. Aporte de ahorro
   if (provList().length && ymNum(ym) >= ymNum(savPlan().start)) {
     var mt = planMonthlyTotal(), pl = savPlan(), day = isCur ? now.getDate() : last, exp = 0;
-    if (pl.mode === 'fin') exp = day >= last ? mt : 0;
-    else if (pl.mode === 'split') exp = day >= last ? mt : day >= 15 ? r2(mt / 2) : 0;
-    else exp = day >= 15 ? mt : 0;
+    var sk1 = (qPlanRaw(ym + '-1').started === 'skip'), sk2 = (qPlanRaw(ym + '-2').started === 'skip');
+    var s1 = pl.mode === 'fin' ? 0 : pl.mode === 'split' ? r2(mt / 2) : mt, s2 = r2(mt - s1);
+    if (day >= 15 && !sk1) exp += s1;
+    if (day >= last && !sk2) exp += s2;
+    exp = r2(exp);
     var dep = savingsFlow(ym + '-01', ym + '-31');
     if (exp > 0) parts.push({ id: 'ahorro', name: 'Aporte de ahorro', max: 30, pts: 30 * Math.max(0, Math.min(1, dep / exp)),
       text: 'Colocó ' + fmtMoney(Math.max(0, dep)) + ' de ' + fmtMoney(exp) + '.', tip: dep < exp - 0.005 ? 'Coloque ' + fmtMoney(r2(exp - Math.max(0, dep))) + ' en su ahorro.' : '' });
@@ -2939,7 +2961,6 @@ function renderPanel() {
   html += tile('resumen', 'hero', 'hero-ink', 'bars', 'Resumen', fmtMoney(bal), 'Le queda este mes · gráficas', 2);
   html += tile('puntaje', 'yellow', 'text', 'target', 'Puntaje', sn.cur ? String(sn.cur.score) : '—', sn.cur ? diffText(sn) : 'Sin datos todavía', 3);
   html += '</div>';
-  html += '<button class="card row" style="width:100%;gap:12px;font:inherit;color:inherit;text-align:left;cursor:pointer;" onclick="openSheet(\'menu\')"><span style="color:var(--muted);">' + icon('more', 20) + '</span><span style="flex:1;"><b>Colores, copia y nube</b><br><span class="muted small">Cambiar colores, guardar o abrir una copia</span></span>' + icon('chevRight', 16) + '</button>';
   html += '</div>';
   return html;
 }
