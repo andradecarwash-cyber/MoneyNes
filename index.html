@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-30-quincena-marcar">
+<meta name="moneynes-version" content="2026-12-30-patrimonio">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -187,6 +187,25 @@
   .nav-btn span { white-space: nowrap; letter-spacing: -.01em; }
   @media (max-width: 390px) { .nav-btn { font-size: 10.5px; padding-left: 2px; padding-right: 2px; } .num3 { padding: 11px 6px; } }
   .back-btn { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--muted); font: inherit; font-weight: 700; font-size: 14px; padding: 4px 0; cursor: pointer; }
+  .hscroll { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+  .hscroll::-webkit-scrollbar { display: none; }
+  .hscroll > * { scroll-snap-align: start; flex: none; }
+  .calcard { width: 118px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 0 0 12px; overflow: hidden; display: flex; flex-direction: column; gap: 3px; text-align: left; font: inherit; color: inherit; cursor: pointer; animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+  .calcard > span:not(.calband) { padding: 0 12px; }
+  .calband { display: block; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-align: center; padding: 5px 0; margin-bottom: 4px; }
+  .calday { font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+  .receipt { background: var(--card); border-radius: 22px 22px 0 0; padding: 16px 18px 18px; position: relative; margin-bottom: 26px !important; box-shadow: 0 6px 18px rgba(0,0,0,.06); animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+  .receipt::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 10px; background: linear-gradient(135deg, var(--card) 50%, transparent 50%) 0 0 / 14px 14px repeat-x, linear-gradient(225deg, var(--card) 50%, transparent 50%) 0 0 / 14px 14px repeat-x; }
+  .rcpt-line { border-top: 2px dashed var(--line); margin: 12px 0; }
+  .rcpt-row { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; color: inherit; font: inherit; padding: 6px 0; cursor: pointer; }
+  .rcpt-row .cat, .rcpt-row > span:first-child { flex-shrink: 0; }
+  .streak { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: var(--card); color: var(--muted); border-radius: 999px; padding: 7px 11px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .streak.on { color: #E0662B; border-color: #E0662B55; background: #E0662B14; }
+  .freq { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; max-width: 180px; font: inherit; color: inherit; cursor: pointer; }
+  .nw-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: none; border-bottom: 1px solid var(--line); color: inherit; font: inherit; padding: 12px 0; cursor: pointer; }
+  .nw-row:last-of-type { border-bottom: none; }
+  .nw-line { stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: drawline 1.1s ease-out forwards; }
+  @keyframes drawline { to { stroke-dashoffset: 0; } }
   @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
 </style>
 </head>
@@ -270,6 +289,7 @@ function persistAll() {
   saveLS('miquincena_income_goals', state.incomeGoals);
   saveLS('miquincena_savings', state.savings);
   saveLS('miquincena_qplan', state.qplan);
+  saveLS('miquincena_wealth', state.wealth);
   if (typeof cloudSave === 'function') cloudSave();
 }
 
@@ -290,7 +310,7 @@ function loadScript(src) {
   return new Promise(function (res, rej) { var el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
 }
 function cloudData() {
-  return JSON.parse(JSON.stringify({ transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts, savings: state.savings, qplan: state.qplan || {} }));
+  return JSON.parse(JSON.stringify({ transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts, savings: state.savings, qplan: state.qplan || {}, wealth: state.wealth || {} }));
 }
 function cloudDoc() { return firebase.firestore().collection('moneynes').doc(cloud.user.uid); }
 function initCloud() {
@@ -343,11 +363,11 @@ function onCloudUser(u) {
   }).catch(function (e) { console.error('Nube', e); cloud.error = e && e.code || 'error'; showToast('No se pudo leer la nube (' + cloud.error + ')'); render(); });
 }
 function applyCloud(d) {
-  var incoming = { transactions: d.transactions || [], budgets: d.budgets || {}, incomeGoals: d.incomeGoals || {}, debts: d.debts || [], savings: d.savings || state.savings, qplan: d.qplan || state.qplan || {} };
+  var incoming = { transactions: d.transactions || [], budgets: d.budgets || {}, incomeGoals: d.incomeGoals || {}, debts: d.debts || [], savings: d.savings || state.savings, qplan: d.qplan || state.qplan || {}, wealth: d.wealth || state.wealth || {} };
   if (JSON.stringify(incoming) === JSON.stringify(cloudData())) return;
   state.transactions = incoming.transactions; state.budgets = incoming.budgets;
-  state.incomeGoals = incoming.incomeGoals; state.debts = incoming.debts; state.savings = incoming.savings; state.qplan = incoming.qplan;
-  saveLS('miquincena_savings', state.savings); saveLS('miquincena_qplan', state.qplan);
+  state.incomeGoals = incoming.incomeGoals; state.debts = incoming.debts; state.savings = incoming.savings; state.qplan = incoming.qplan; state.wealth = incoming.wealth;
+  saveLS('miquincena_savings', state.savings); saveLS('miquincena_qplan', state.qplan); saveLS('miquincena_wealth', state.wealth);
   saveLS('miquincena_transactions', state.transactions); saveLS('miquincena_budgets', state.budgets);
   saveLS('miquincena_debts', state.debts); saveLS('miquincena_income_goals', state.incomeGoals);
   render();
@@ -420,6 +440,7 @@ function icon(name, size) {
     list: '<line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
     grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+    flame: '<path d="M12 2.5c.8 3.2 4.5 5.4 4.5 10a4.5 4.5 0 0 1-9 0c0-2.1 1-3.4 2.1-4.4.1 1.8.9 3 2 3.3.1-3.3-1-5.6.4-8.9z"/>',
     chevDown: '<polyline points="6,9 12,15 18,9"/>',
     piggy: '<circle cx="13" cy="13" r="7"/><path d="M18 11h2v3h-2z"/><circle cx="10" cy="11" r="0.6" fill="currentColor" stroke="none"/><line x1="9" y1="20" x2="9" y2="22"/><line x1="17" y1="20" x2="17" y2="22"/>'
   };
@@ -429,12 +450,13 @@ function icon(name, size) {
 /* ================= State ================= */
 function curQKeyEarly() { var t = new Date(); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + (t.getDate() <= 15 ? 1 : 2); }
 var state = {
-  tab: (function () { try { var t = localStorage.getItem('moneynes_tab'); return ['inicio', 'movimientos', 'plan', 'panel', 'deudas', 'resumen', 'ahorro', 'puntaje'].indexOf(t) >= 0 ? t : 'inicio'; } catch (e) { return 'inicio'; } })(),
+  tab: (function () { try { var t = localStorage.getItem('moneynes_tab'); return ['inicio', 'movimientos', 'plan', 'panel', 'deudas', 'resumen', 'ahorro', 'puntaje', 'patrimonio'].indexOf(t) >= 0 ? t : 'inicio'; } catch (e) { return 'inicio'; } })(),
   transactions: loadLS('miquincena_transactions', []),
   budgets: loadLS('miquincena_budgets', {}),
   incomeGoals: loadLS('miquincena_income_goals', {}),
   savings: loadLS('miquincena_savings', { name: '', target: 0, entries: [] }),
   qplan: loadLS('miquincena_qplan', {}),
+  wealth: loadLS('miquincena_wealth', { accounts: {}, assets: [], history: {} }),
   qpSel: null, qbDraft: null, movFilter: 'todos',
   arrClosed: (function () { try { return localStorage.getItem('moneynes_arr_closed') === curQKeyEarly(); } catch (e) { return false; } })(),
   rq: null, rDay: null, saveAmt: '',
@@ -1336,7 +1358,7 @@ var barsAnimated = {};
 /* ---- Backup ---- */
 function exportBackup() {
   var fromReset = state.sheet && state.sheet.kind === 'reset';
-  var data = { app: 'MoneyNes', version: 1, savedAt: new Date().toISOString(), transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts, savings: state.savings, qplan: state.qplan };
+  var data = { app: 'MoneyNes', version: 1, savedAt: new Date().toISOString(), transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts, savings: state.savings, qplan: state.qplan, wealth: state.wealth };
   var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1355,14 +1377,14 @@ function setResetText(v) {
 }
 function resetAll() {
   if ((state.resetText || '').trim().toUpperCase() !== 'BORRAR') return;
-  var before = { transactions: state.transactions, debts: state.debts, budgets: state.budgets, incomeGoals: state.incomeGoals, savings: state.savings, qplan: state.qplan };
-  state.transactions = []; state.debts = []; state.budgets = {}; state.incomeGoals = {}; state.savings = { name: '', target: 0, entries: [] }; state.qplan = {};
+  var before = { transactions: state.transactions, debts: state.debts, budgets: state.budgets, incomeGoals: state.incomeGoals, savings: state.savings, qplan: state.qplan, wealth: state.wealth };
+  state.transactions = []; state.debts = []; state.budgets = {}; state.incomeGoals = {}; state.savings = { name: '', target: 0, entries: [] }; state.qplan = {}; state.wealth = { accounts: {}, assets: [], history: {} };
   state.sheet = null; state.resetText = '';
   var beforePhotos = cardPhotos; cardPhotos = {}; savePhotos();
   persistAll();
   showToast('Se borraron todos los datos', function () {
     cardPhotos = beforePhotos; savePhotos();
-    state.transactions = before.transactions; state.debts = before.debts; state.budgets = before.budgets; state.incomeGoals = before.incomeGoals; state.savings = before.savings; state.qplan = before.qplan;
+    state.transactions = before.transactions; state.debts = before.debts; state.budgets = before.budgets; state.incomeGoals = before.incomeGoals; state.savings = before.savings; state.qplan = before.qplan; state.wealth = before.wealth;
   });
   render();
 }
@@ -1400,6 +1422,7 @@ function importBackup(input) {
       state.incomeGoals = data.incomeGoals || {};
       if (data.savings) state.savings = data.savings;
       if (data.qplan && typeof data.qplan === 'object') state.qplan = data.qplan;
+      if (data.wealth && typeof data.wealth === 'object') state.wealth = data.wealth;
       persistAll();
       state.sheet = null;
       showToast('Copia restaurada');
@@ -1578,6 +1601,7 @@ function renderAgregar() {
   html += '<input class="amount-input mono" type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(f.amount) + '" oninput="setFormAmount(this.value)" style="color:' + accent + ';">';
   html += '</div></div>';
 
+  if (!f.editId) html += frecuentesHTML(f.type);
   html += '<div><div class="label" style="margin-bottom:8px;">Categoría</div><div class="chips">';
   categories.forEach(function (c) {
     html += '<button class="chip' + (f.category === c ? ' on' : '') + '" onclick="setFormCategory(\'' + c + '\')">' + c + '</button>';
@@ -1591,6 +1615,7 @@ function renderAgregar() {
   });
   html += '</div>';
   if (f.method === 'tarjeta' && f.type === 'gasto') html += cardPickerHTML(f.cardId, 'setFormCard');
+  html += acctLineHTML(f);
   html += '</div>';
 
   html += '<div class="grid-2">';
@@ -1667,7 +1692,7 @@ function renderInicio() {
   html += arrancaHTML();
   var arrIds = arrListShown(qk) ? arrancaItems(qk).filter(function (it) { return it.group === 'Deudas' && !it.ignored && !it.done; }).map(function (it) { return it.key.slice(4); }) : [];
 
-  if (!state.form.editId) html += pendingHTML(arrIds);
+  if (!state.form.editId) html += hoyHTML() + proxPagosHTML(arrIds);
 
   // Tiles
   var days = []; for (var d = r.from; d <= Math.min(r.to, now.getDate()); d++) days.push(sumBy(qtx.filter(function (t) { return t.type === 'gasto' && parseInt(t.date.split('-')[2], 10) === d; })));
@@ -1682,11 +1707,8 @@ function renderInicio() {
 
 
 
-  // Recent
-  var recent = state.transactions.slice().sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }).slice(0, 6);
-  html += '<div><div class="between" style="margin-bottom:4px;"><p class="sec-title">Actividad reciente</p>' + (recent.length ? '<button class="link-btn" onclick="setTab(\'movimientos\')">Ver todo</button>' : '') + '</div>';
-  html += recent.length ? '<div class="card" style="padding:6px 14px;">' + recent.map(txRowHTML).join('') + '</div>' : '<div class="card">' + emptyState('receipt', 'Toque el botón + para agregar su primer gasto o ingreso.') + '</div>';
-  html += '</div></div>';
+  if (!state.transactions.length) html += '<div class="card">' + emptyState('receipt', 'Toque el botón + para agregar su primer gasto o ingreso.') + '</div>';
+  html += '</div>';
   return html;
 }
 
@@ -2457,6 +2479,12 @@ function sheetHTML() {
     body += '<button class="sheet-item" onclick="pickBackup()">' + icon('upload', 18) + ' Abrir un archivo de MoneyNes</button>';
     body += '<input id="backupFile" type="file" accept="application/json,.json" style="display:none;" onchange="importBackup(this)">';
     body += '<button class="sheet-item" style="color:' + EXPENSE + ';margin-top:6px;" onclick="openReset()">' + icon('trash', 18) + ' Empezar de cero</button>';
+  } else if (s.kind === 'acct') {
+    body += acctSheetHTML();
+    if (!body) return '';
+  } else if (s.kind === 'asset') {
+    body += assetSheetHTML();
+    if (!body) return '';
   } else if (s.kind === 'qbucket') {
     body += qbucketSheetHTML();
     if (!body) return '';
@@ -2955,7 +2983,8 @@ function renderPanel() {
   var tile = function (tab, bg, ink, ic, title, val, sub, i) {
     return '<button class="tile ptile" style="background:var(--' + bg + ');color:var(--' + ink + ');animation-delay:' + (i * 0.05) + 's;" onclick="setTab(\'' + tab + '\')"><div class="between"><span class="t">' + title + '</span>' + icon(ic, 18) + '</div><span class="v">' + val + '</span><span style="font-size:12px;font-weight:600;opacity:.85;">' + sub + '</span></button>';
   };
-  var html = '<div class="space-y"><div class="grid-2">';
+  var nwv = netWorth();
+  var html = '<div class="space-y"><button class="tile ptile" style="width:100%;min-height:0;background:var(--pill);color:var(--pill-text);" onclick="setTab(\'patrimonio\')"><div class="between"><span class="t">Patrimonio neto</span>' + icon('chevRight', 18) + '</div><span class="v" style="font-size:28px;">' + fmtMoney(nwv.net) + '</span><span style="font-size:12px;font-weight:600;opacity:.8;">' + (nwv.started ? 'Tiene ' + fmtMoney(nwv.have) + ' y debe ' + fmtMoney(nwv.owe) : 'Ponga su efectivo y su cuenta para empezar') + '</span></button><div class="grid-2">';
   html += tile('deudas', 'blue', 'blue-ink', 'landmark', 'Deudas', fmtMoney(owed), alerts ? (alerts === 1 ? 'Un pago vence pronto' : alerts + ' pagos vencen pronto') : 'Lo que debe en total', 0);
   html += tile('ahorro', 'peach', 'peach-ink', 'piggy', 'Ahorro', fmtMoney(savedTotal()), provList().length ? (planDueInfo().amount > 0 ? 'Le toca ' + fmtMoney(planDueInfo().amount) : 'Al día con su plan') : 'Arme su plan', 1);
   html += tile('resumen', 'hero', 'hero-ink', 'bars', 'Resumen', fmtMoney(bal), 'Le queda este mes · gráficas', 2);
@@ -2965,13 +2994,252 @@ function renderPanel() {
   return html;
 }
 
+/* ================= Patrimonio, Próximos pagos, Frecuentes, Hoy y Racha ================= */
+PANEL_SUBS.push('patrimonio');
+function wealth() {
+  var w = state.wealth;
+  if (!w || typeof w !== 'object') w = state.wealth = {};
+  if (!w.accounts || typeof w.accounts !== 'object') w.accounts = {};
+  if (!Array.isArray(w.assets)) w.assets = [];
+  if (!w.history || typeof w.history !== 'object') w.history = {};
+  return w;
+}
+var ACCTS = [{ k: 'efectivo', name: 'Efectivo', icon: 'wallet' }, { k: 'cuenta', name: 'Cuenta del banco', icon: 'landmark' }];
+function acctOf(t) {
+  if (t.type === 'ingreso') return t.method === 'efectivo' ? 'efectivo' : 'cuenta';
+  if (t.type === 'gasto' && !isCredit(t)) return t.method === 'efectivo' ? 'efectivo' : 'cuenta';
+  return null;
+}
+function afterBase(item, a) { if (item.date > a.date) return true; if (item.date < a.date) return false; var n = parseInt(String(item.id), 10); return n > Number(a.ts || 0); }
+function acctBalance(k) {
+  var a = wealth().accounts[k]; if (!a) return null;
+  var b = Number(a.base) || 0;
+  state.transactions.forEach(function (t) { if (acctOf(t) !== k || !afterBase(t, a)) return; b += t.type === 'ingreso' ? Number(t.amount) : -Number(t.amount); });
+  depositsList().forEach(function (d) { if (d.source !== k || !afterBase(d, a)) return; b -= Number(d.amount); });
+  return r2(b);
+}
+function netWorth() {
+  var w = wealth(), liq = 0, nAcc = 0;
+  ACCTS.forEach(function (x) { var b = acctBalance(x.k); if (b != null) { liq += b; nAcc++; } });
+  var sav = savedTotal(), assets = w.assets.reduce(function (s, a) { return s + (Number(a.value) || 0); }, 0);
+  var cards = state.debts.filter(function (d) { return d.type === 'tarjeta'; }).reduce(function (s, d) { return s + owedOf(d); }, 0);
+  var loans = state.debts.filter(function (d) { return d.type === 'deuda'; }).reduce(function (s, d) { return s + owedOf(d); }, 0);
+  var have = r2(liq + sav + assets), owe = r2(cards + loans);
+  return { liq: r2(liq), nAcc: nAcc, sav: r2(sav), assets: r2(assets), cards: r2(cards), loans: r2(loans), have: have, owe: owe, net: r2(have - owe), started: nAcc > 0 || w.assets.length > 0 };
+}
+function snapWealth() {
+  try {
+    if (window.MONEYNES_DEMO && !window.MONEYNES_DEMO_SNAP) return;
+    var nw = netWorth(); if (!nw.started) return;
+    var h = wealth().history, d = todayISO();
+    if (h[d] === nw.net) return;
+    h[d] = nw.net;
+    var keys = Object.keys(h).sort(); while (keys.length > 800) delete h[keys.shift()];
+    saveLS('miquincena_wealth', state.wealth); if (typeof cloudSave === 'function') cloudSave();
+  } catch (e) { console.error(e); }
+}
+function openAcct(k) { var a = wealth().accounts[k], b = acctBalance(k); state.acctDraft = { k: k, amount: b != null ? String(b) : '' }; state.sheet = { kind: 'acct' }; render(); var el = document.getElementById('acctInput'); if (el) { try { el.focus(); el.select(); } catch (e) {} } }
+function setAcct(v) { state.acctDraft.amount = v; }
+function saveAcct() {
+  var x = state.acctDraft, v = parseFloat(String(x.amount).replace(',', '.'));
+  if (!(v > -1e9) || x.amount === '') { flashError('acctBox'); return; }
+  var w = wealth(), before = w.accounts[x.k];
+  w.accounts[x.k] = { base: r2(v), date: todayISO(), ts: Date.now() };
+  state.sheet = null; persistAll();
+  var nm = ACCTS.filter(function (a) { return a.k === x.k; })[0].name;
+  showToast(nm + ': ' + fmtMoney(v), function () { if (before) wealth().accounts[x.k] = before; else delete wealth().accounts[x.k]; });
+  render();
+}
+function openAsset(id) { var a = wealth().assets.filter(function (x) { return x.id === id; })[0]; state.assetDraft = a ? { id: a.id, name: a.name, value: String(a.value) } : { id: null, name: '', value: '' }; state.sheet = { kind: 'asset' }; render(); }
+function setAssetField(k, v) { state.assetDraft[k] = v; }
+function saveAsset() {
+  var x = state.assetDraft, v = parseFloat(String(x.value).replace(',', '.')), n = (x.name || '').trim();
+  if (!n || !(v >= 0)) { flashError('assetBox'); return; }
+  var w = wealth(), snap = JSON.parse(JSON.stringify(w.assets));
+  if (x.id) w.assets.forEach(function (a) { if (a.id === x.id) { a.name = n; a.value = r2(v); } });
+  else w.assets.push({ id: uid(), name: n, value: r2(v) });
+  state.sheet = null; persistAll(); showToast(n + ' guardado', function () { wealth().assets = snap; }); render();
+}
+function deleteAsset() {
+  var x = state.assetDraft, w = wealth(), snap = JSON.parse(JSON.stringify(w.assets));
+  w.assets = w.assets.filter(function (a) { return a.id !== x.id; });
+  state.sheet = null; persistAll(); showToast((x.name || 'Bien') + ' quitado', function () { wealth().assets = snap; }); render();
+}
+function setNwRange(r) { state.nwRange = r; render(); }
+function nwChartHTML(points) {
+  if (points.length < 2) return '<p class="muted small" style="margin:12px 0 0;line-height:1.45;">La gráfica se llena sola: cada día que abra MoneyNes se guarda su patrimonio de ese día.</p>';
+  var vals = points.map(function (p) { return p[1]; }), mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+  if (mx - mn < 1) { mx += 1; mn -= 1; }
+  var W = 300, H = 120, t0 = new Date(points[0][0] + 'T00:00:00').getTime(), t1 = new Date(points[points.length - 1][0] + 'T00:00:00').getTime(), span = Math.max(1, t1 - t0);
+  var xy = points.map(function (p) { var x = (new Date(p[0] + 'T00:00:00').getTime() - t0) / span * W, y = 8 + (1 - (p[1] - mn) / (mx - mn)) * (H - 16); return [x.toFixed(1), y.toFixed(1)]; });
+  var line = xy.map(function (p, i) { return (i ? 'L' : 'M') + p[0] + ' ' + p[1]; }).join(' ');
+  var up = vals[vals.length - 1] >= vals[0], c = up ? INCOME : EXPENSE;
+  var html = '<div class="nw-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" width="100%" height="140">';
+  html += '<path d="' + line + ' L' + W + ' ' + H + ' L0 ' + H + ' Z" fill="' + c + '" opacity=".12"/>';
+  html += '<path class="nw-line" d="' + line + '" fill="none" stroke="' + c + '" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+  html += '<div class="between muted small" style="margin-top:4px;"><span>' + dayLabelOf(points[0][0]) + '</span><span>Hoy</span></div></div>';
+  return html;
+}
+function renderPatrimonio() {
+  var nw = netWorth(), w = wealth(), html = '<div class="space-y">';
+  snapWealth();
+  var keys = Object.keys(w.history).sort(), range = state.nwRange || 'todo', days = { '1m': 31, '6m': 183, '1a': 366 }[range];
+  var cut = days ? isoOf(new Date(new Date().getTime() - days * 86400000)) : '';
+  var pts = keys.filter(function (k) { return k >= cut; }).map(function (k) { return [k, Number(w.history[k])]; });
+  html += '<div class="soft" style="background:var(--pill);color:var(--pill-text);">';
+  html += '<span class="k" style="opacity:.8;">Patrimonio neto</span>';
+  html += '<p class="big animated-num" data-anim-key="nw" data-anim-target="' + nw.net + '" style="color:' + (nw.net >= 0 ? 'inherit' : T.alertTitle) + ';">' + fmtMoney(animState.nw !== undefined ? animState.nw : nw.net) + '</p>';
+  if (pts.length >= 2) { var d = r2(pts[pts.length - 1][1] - pts[0][1]); html += '<span class="pillsel" style="background:rgba(255,255,255,.12);">' + (d >= 0 ? '+' : '−') + fmtMoney(Math.abs(d)) + ' desde el ' + dayLabelOf(pts[0][0]) + '</span>'; }
+  else html += '<span style="font-size:13px;font-weight:600;opacity:.8;">Lo que tiene menos lo que debe</span>';
+  html += '</div>';
+  if (!nw.started) html += '<div class="plan-msg"><p>Ponga cuánto tiene hoy en efectivo y en su cuenta del banco. Desde ahí la app lo lleva sola con lo que anota.</p></div>';
+  html += '<div class="card">';
+  html += '<div class="chips" style="margin-bottom:6px;">';
+  [['1m', '1 mes'], ['6m', '6 meses'], ['1a', '1 año'], ['todo', 'Todo']].forEach(function (r) { html += '<button class="chip' + (range === r[0] ? ' on' : '') + '" style="padding:6px 12px;font-size:13px;" onclick="setNwRange(\'' + r[0] + '\')">' + r[1] + '</button>'; });
+  html += '</div>' + nwChartHTML(pts) + '</div>';
+  var row = function (ic, name, sub, val, act, neg) {
+    return '<button class="nw-row" onclick="' + act + '"><span class="arr-ic">' + icon(ic, 18) + '</span><span style="flex:1;min-width:0;text-align:left;"><b class="truncate" style="display:block;">' + escapeHtml(name) + '</b><span class="muted small">' + sub + '</span></span><span class="mono" style="font-weight:800;' + (neg ? 'color:' + EXPENSE + ';' : '') + '">' + val + '</span>' + icon('chevRight', 16) + '</button>';
+  };
+  html += '<div><p class="sec-title" style="margin:0 0 6px 4px;">Lo que tiene · ' + fmtMoney(nw.have) + '</p><div class="card" style="padding:4px 14px;">';
+  ACCTS.forEach(function (x) { var b = acctBalance(x.k); html += row(x.icon, x.name, b == null ? 'Toque para poner cuánto tiene' : 'Se mueve con lo que anota', b == null ? '—' : fmtMoney(b), 'openAcct(\'' + x.k + '\')'); });
+  html += row('piggy', 'Ahorro' + (savPlan().account ? ' en ' + savPlan().account : ''), provList().length + (provList().length === 1 ? ' provisión' : ' provisiones'), fmtMoney(nw.sav), 'setTab(\'ahorro\')');
+  w.assets.forEach(function (a) { html += row('tag', a.name, 'Otro bien', fmtMoney(a.value), 'openAsset(\'' + a.id + '\')'); });
+  html += '<button class="link-btn" style="padding:10px 0;" onclick="openAsset()">+ Agregar otro bien (moto, equipo…)</button>';
+  html += '</div></div>';
+  html += '<div><p class="sec-title" style="margin:0 0 6px 4px;">Lo que debe · ' + fmtMoney(nw.owe) + '</p><div class="card" style="padding:4px 14px;">';
+  var nc = state.debts.filter(function (d) { return d.type === 'tarjeta'; }).length, nl = state.debts.filter(function (d) { return d.type === 'deuda'; }).length;
+  html += row('card', 'Tarjetas de crédito', nc + (nc === 1 ? ' tarjeta' : ' tarjetas') + ' con lo que falta de cuotas', '−' + fmtMoney(nw.cards), 'setTab(\'deudas\')', true);
+  html += row('landmark', 'Préstamos y créditos', nl + (nl === 1 ? ' préstamo' : ' préstamos'), '−' + fmtMoney(nw.loans), 'setTab(\'deudas\')', true);
+  html += '</div></div>';
+  html += '<p class="muted small" style="margin:0 4px;line-height:1.45;">Efectivo y cuenta suben con sus ingresos y bajan con sus gastos y aportes de ahorro. Los gastos con tarjeta de crédito suben lo que debe. Si no cuadra con lo que tiene de verdad, toque la fila y corrija el saldo.</p>';
+  html += '</div>';
+  return html;
+}
+function acctSheetHTML() {
+  var x = state.acctDraft; if (!x) return '';
+  var nm = ACCTS.filter(function (a) { return a.k === x.k; })[0].name, body = '';
+  body += '<p style="font-size:18px;font-weight:800;margin:0 0 2px;">' + nm + '</p><p class="muted small" style="margin:0 0 12px;">¿Cuánto tiene hoy, de verdad?</p>';
+  body += '<div class="card" id="acctBox" style="text-align:center;padding:18px 14px;margin-bottom:12px;"><div class="row" style="justify-content:center;gap:4px;"><span class="mono" style="font-size:28px;color:var(--muted);">$</span><input id="acctInput" class="amount-input mono" type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(x.amount) + '" oninput="setAcct(this.value)"></div></div>';
+  body += '<p class="muted small" style="margin:0 0 14px;line-height:1.45;">' + (x.k === 'efectivo' ? 'Desde hoy suben los ingresos en efectivo y bajan los gastos y aportes en efectivo.' : 'Desde hoy suben los ingresos por transferencia y bajan los gastos con débito o transferencia y los aportes desde su cuenta.') + '</p>';
+  body += '<button class="btn btn-block btn-pill" onclick="saveAcct()">Guardar</button>';
+  return body;
+}
+function assetSheetHTML() {
+  var x = state.assetDraft; if (!x) return '';
+  var body = '<p style="font-size:18px;font-weight:800;margin:0 0 12px;">' + (x.id ? 'Editar bien' : 'Otro bien') + '</p><div id="assetBox">';
+  body += '<div class="label" style="margin-bottom:6px;">Qué es</div><input type="text" placeholder="Ej. Moto" value="' + escapeHtml(x.name) + '" oninput="setAssetField(\'name\', this.value)" style="margin-bottom:12px;">';
+  body += '<div class="label" style="margin-bottom:6px;">Cuánto vale hoy, más o menos</div><input type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(x.value) + '" oninput="setAssetField(\'value\', this.value)" style="margin-bottom:14px;"></div>';
+  body += '<button class="btn btn-block btn-pill" onclick="saveAsset()">Guardar</button>';
+  if (x.id) body += '<button class="btn btn-block btn-ghost" style="margin-top:8px;color:' + EXPENSE + ';" onclick="deleteAsset()">Quitar</button>';
+  return body;
+}
+
+/* ---- Próximos pagos tipo calendario ---- */
+function proxPagosHTML(skipIds) {
+  var list = pendingList().filter(function (x) { return !skipIds || skipIds.indexOf(x.d.id) < 0; });
+  if (!list.length) return '';
+  var MES3 = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+  var html = '<div><div class="between" style="margin-bottom:8px;"><p class="sec-title">' + (skipIds && skipIds.length ? 'Próximos pagos' : 'Pagos pendientes') + '</p><button class="link-btn" style="padding:0;" onclick="openSheet(\'pending\')">Ver todos</button></div>';
+  html += '<div class="hscroll">';
+  list.slice(0, 10).forEach(function (x, i) {
+    var hot = x.info.overdue || x.info.days <= ALERT_DAYS;
+    html += '<button class="calcard" style="animation-delay:' + (i * 0.04) + 's;" onclick="openPay(\'' + x.d.id + '\')"><span class="calband" style="background:' + (hot ? EXPENSE : INCOME) + ';">' + MES3[x.info.due.getMonth()] + '</span>';
+    html += '<span class="calday">' + x.info.due.getDate() + '</span><span class="truncate" style="font-weight:700;font-size:14px;">' + escapeHtml(x.d.name) + '</span>';
+    html += '<span class="mono" style="font-size:14px;font-weight:800;">−' + fmtMoney(toPay(x.d)) + '</span>';
+    html += '<span class="small" style="color:' + (hot ? EXPENSE : 'var(--muted)') + ';font-weight:600;">' + (x.info.overdue ? 'Vencido' : x.info.days === 0 ? 'Hoy' : x.info.days === 1 ? 'Mañana' : 'En ' + x.info.days + ' días') + '</span></button>';
+  });
+  html += '</div></div>';
+  return html;
+}
+
+/* ---- Hoy (recibo) ---- */
+function hoyHTML() {
+  var today = todayISO(), list = state.transactions.filter(function (t) { return t.date === today; }), label = 'Hoy', note = '';
+  if (!list.length) {
+    var past = state.transactions.map(function (t) { return t.date; }).filter(function (d) { return d < today; }).sort();
+    if (!past.length) return '';
+    var day = past[past.length - 1], y = new Date(); y.setDate(y.getDate() - 1);
+    list = state.transactions.filter(function (t) { return t.date === day; });
+    label = day === isoOf(y) ? 'Ayer' : dayLabelOf(day); note = 'Hoy no ha anotado nada todavía.';
+  }
+  var gas = sumBy(list.filter(function (t) { return t.type === 'gasto'; })), ing = sumBy(list.filter(function (t) { return t.type === 'ingreso'; }));
+  var html = '<div class="receipt"><div class="between"><b style="font-size:18px;">' + label + '</b><span class="muted small">' + list.length + (list.length === 1 ? ' movimiento' : ' movimientos') + '</span></div>';
+  if (note) html += '<p class="muted small" style="margin:2px 0 0;">' + note + '</p>';
+  html += '<div class="rcpt-line"></div>';
+  list.slice(0, 5).forEach(function (t) {
+    html += '<button class="rcpt-row" onclick="openSheet(\'tx\',\'' + t.id + '\')">' + catIconHTML(t.category, 16) + '<span class="truncate" style="flex:1;text-align:left;font-weight:600;">' + escapeHtml(t.description || t.category) + '</span><span class="mono" style="font-weight:700;' + (t.type === 'ingreso' ? 'color:' + INCOME + ';' : '') + '">' + (t.type === 'ingreso' ? '+' : '−') + fmtMoney(t.amount) + '</span></button>';
+  });
+  if (list.length > 5) html += '<p class="muted small" style="margin:4px 0 0;">y ' + (list.length - 5) + ' más</p>';
+  html += '<div class="rcpt-line"></div>';
+  html += '<div class="between"><span class="muted">Gastos del día</span><b class="mono" style="font-size:18px;">−' + fmtMoney(gas) + '</b></div>';
+  if (ing > 0) html += '<div class="between" style="margin-top:4px;"><span class="muted">Entró</span><b class="mono" style="color:' + INCOME + ';">+' + fmtMoney(ing) + '</b></div>';
+  html += '<div style="text-align:right;margin-top:6px;"><button class="link-btn" style="padding:0;" onclick="setTab(\'movimientos\')">Ver todos ' + icon('chevRight', 14) + '</button></div></div>';
+  return html;
+}
+
+/* ---- Racha ---- */
+function streakInfo() {
+  var days = {}; state.transactions.forEach(function (t) { days[t.date] = 1; });
+  var d = new Date(), today = !!days[isoOf(d)];
+  if (!today) d.setDate(d.getDate() - 1);
+  var n = 0; while (days[isoOf(d)] && n < 3660) { n++; d.setDate(d.getDate() - 1); }
+  return { n: n, today: today };
+}
+function streakTap() {
+  var s = streakInfo();
+  showToast(s.n ? 'Lleva ' + s.n + (s.n === 1 ? ' día' : ' días') + ' seguidos anotando.' + (s.today ? '' : ' Anote algo hoy para no perder la racha.') : 'Anote un gasto o ingreso hoy para empezar su racha.');
+  render();
+}
+function streakHTML() {
+  var s = streakInfo();
+  return '<button class="streak' + (s.n && s.today ? ' on' : '') + '" onclick="streakTap()" aria-label="Racha de ' + s.n + ' días">' + icon('flame', 16) + '<span>' + s.n + '</span></button>';
+}
+
+/* ---- Frecuentes al anotar ---- */
+function frecuentes(type) {
+  var cutD = new Date(); cutD.setDate(cutD.getDate() - 120); var cut = isoOf(cutD), map = {};
+  state.transactions.forEach(function (t) {
+    if (t.type !== type || t.debtId || t.date < cut) return;
+    var desc = (t.description || '').trim(); if (!desc) return;
+    var key = desc.toLowerCase() + '|' + Number(t.amount);
+    var m = map[key] || (map[key] = { n: 0, last: '', t: t });
+    m.n++; if (t.date >= m.last) { m.last = t.date; m.t = t; }
+  });
+  return Object.keys(map).map(function (k) { return map[k]; }).filter(function (m) { return m.n >= 2; })
+    .sort(function (a, b) { return b.n - a.n || (a.last < b.last ? 1 : -1); }).slice(0, 8).map(function (m) { return m.t; });
+}
+function useFrecuente(i) {
+  var t = (state.freqList || [])[i]; if (!t) return;
+  var f = state.form;
+  f.amount = String(t.amount); f.desc = t.description || ''; f.category = t.category; f.method = t.method || 'efectivo';
+  f.cardId = t.cardId && cardById(t.cardId) ? t.cardId : (t.creditCard ? 'otra' : (f.method === 'tarjeta' ? 'debito' : ''));
+  f.date = todayISO();
+  render();
+}
+function frecuentesHTML(type) {
+  var list = frecuentes(type); state.freqList = list;
+  if (!list.length) return '';
+  var html = '<div><div class="label" style="margin-bottom:8px;">Frecuentes</div><div class="hscroll" style="gap:8px;">';
+  list.forEach(function (t, i) {
+    html += '<button class="freq" onclick="useFrecuente(' + i + ')">' + catIconHTML(t.category, 16) + '<span style="text-align:left;min-width:0;"><b class="truncate" style="display:block;font-size:14px;">' + escapeHtml(t.description) + '</b><span class="mono muted small">' + fmtMoney(t.amount) + '</span></span></button>';
+  });
+  return html + '</div></div>';
+}
+function acctLineHTML(f) {
+  if (f.type === 'gasto' && f.method === 'tarjeta' && (cardById(f.cardId) || f.cardId === 'otra')) return '';
+  var k = f.method === 'efectivo' ? 'efectivo' : 'cuenta', b = acctBalance(k);
+  if (b == null) return '';
+  var nm = k === 'efectivo' ? 'su efectivo' : 'su cuenta del banco';
+  return '<p class="muted small" style="margin:8px 2px 0;">' + (f.type === 'ingreso' ? 'Entra a ' + nm : 'Sale de ' + nm) + ' · hoy tiene ' + fmtMoney(b) + '</p>';
+}
+
 /* ================= Header + master render ================= */
 function headerHTML() {
   var html = (window.MONEYNES_DEMO ? '<div class="demo-banner">Vista previa con datos de ejemplo. No toca sus datos.</div>' : '');
-  var titles = { inicio: '', movimientos: 'Movimientos', plan: 'Plan', panel: 'Panel', deudas: 'Deudas', resumen: 'Resumen', ahorro: 'Ahorro', puntaje: 'Puntaje' };
+  var titles = { inicio: '', movimientos: 'Movimientos', plan: 'Plan', panel: 'Panel', deudas: 'Deudas', resumen: 'Resumen', ahorro: 'Ahorro', puntaje: 'Puntaje', patrimonio: 'Patrimonio' };
   html += '<header class="header" style="border-bottom:none;"><div class="header-inner">';
   html += '<img src="icon-192.png" alt="" width="34" height="34" style="border-radius:10px;flex-shrink:0;">';
-  html += '<div style="flex:1;"><p class="app-title" style="font-weight:800;">MoneyNes</p></div>';
+  html += '<div style="flex:1;"><p class="app-title" style="font-weight:800;">MoneyNes</p></div>' + streakHTML();
   html += '<button class="icon-btn" style="border-radius:50%;" onclick="openSheet(\'menu\')" aria-label="Menú">' + icon('more', 18) + '</button>';
   html += '</div></header>';
   var t = titles[state.tab];
@@ -3010,6 +3278,7 @@ function pageHTML() {
   if (state.tab === 'plan') return renderPlan();
   if (state.tab === 'panel') return renderPanel();
   if (state.tab === 'puntaje') return renderPuntaje();
+  if (state.tab === 'patrimonio') return renderPatrimonio();
   return '';
 }
 
@@ -3063,6 +3332,7 @@ function render() {
   var enter = state.tab !== lastRenderedTab; lastRenderedTab = state.tab;
   app.innerHTML = headerHTML() + '<main class="page-wrap' + (enter ? ' page-enter' : '') + '">' + pageHTML() + '</main>' + bottomNavHTML() + toastHTML() + sheetHTML();
   runAnimations();
+  snapWealth();
   if (pendingCoin) { var gc = document.getElementById('goalCard'); flyCoins(pendingCoin, gc, 3); pendingCoin = null; }
 }
 
