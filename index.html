@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-23-ver-todos">
+<meta name="moneynes-version" content="2026-12-30-plan-quincena">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -156,6 +156,37 @@
   .blocks span.pop { animation: pop .5s cubic-bezier(.3,1.6,.5,1) both; }
   .card-pulse { animation: cardpulse .45s ease-out; }
   .fly-coin { position: fixed; z-index: 9999; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; color: #6b4a00; background: radial-gradient(circle at 35% 30%, #fff3b0, #f2c94c 55%, #c99a1d); box-shadow: 0 4px 12px rgba(0,0,0,.25), inset 0 -2px 0 rgba(0,0,0,.15); pointer-events: none; }
+  .nums3 { gap: 8px; }
+  .num3 { padding: 12px 10px; border-radius: 20px; text-align: center; min-width: 0; }
+  .num3 p { margin: 8px 0 0; font-size: clamp(14px, 4.3vw, 19px); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .score-mini { display: flex; align-items: center; width: 100%; gap: 10px; font: inherit; color: inherit; cursor: pointer; padding: 12px 16px; }
+  .score-n { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+  .score-big { font-size: 54px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .gauge-fill { animation: gaugein 1s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes gaugein { from { stroke-dasharray: 0 var(--gc); } to { stroke-dasharray: var(--glen) var(--gc); } }
+  .arr-head { width: 100%; background: none; border: none; color: inherit; font: inherit; padding: 0; cursor: pointer; gap: 10px; }
+  .arr-chev svg { transition: transform .25s ease; }
+  .arr-chev.open svg { transform: rotate(180deg); }
+  .arr-item { padding: 12px 0; border-bottom: 1px solid var(--line); animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
+  .arr-item:last-child { border-bottom: none; }
+  .arr-ic { width: 38px; height: 38px; border-radius: 12px; background: var(--card2); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .arr-item.done .arr-ic { color: var(--income); }
+  .arr-add { background: var(--pill); color: var(--pill-text); border-color: var(--pill); display: inline-flex; align-items: center; gap: 6px; }
+  .arr-check { width: 30px; height: 30px; border-radius: 50%; background: var(--income); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; animation: pop .5s ease both; }
+  .donut { animation: donutin .8s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes donutin { from { opacity: 0; transform: rotate(-70deg) scale(.85); } to { opacity: 1; transform: none; } }
+  .donut-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 12px; font-weight: 700; line-height: 1.25; padding: 0 22px; }
+  .donut-c b { font-size: 15px; }
+  .qbox { text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+  .qbox .progress { width: 100%; }
+  .plan-msg { background: var(--pill); color: var(--pill-text); border-radius: 22px; padding: 16px 18px; }
+  .plan-msg p { margin: 0; font-size: 15px; line-height: 1.45; font-weight: 600; }
+  .plan-msg .chip { background: transparent; color: var(--pill-text); border-color: rgba(255,255,255,.35); }
+  .ptile { min-height: 132px; animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+  .nav-btn { min-width: 0; }
+  .nav-btn span { white-space: nowrap; letter-spacing: -.01em; }
+  @media (max-width: 390px) { .nav-btn { font-size: 10.5px; padding-left: 2px; padding-right: 2px; } .num3 { padding: 11px 6px; } }
+  .back-btn { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; color: var(--muted); font: inherit; font-weight: 700; font-size: 14px; padding: 4px 0; cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
 </style>
 </head>
@@ -238,6 +269,7 @@ function persistAll() {
   saveLS('miquincena_debts', state.debts);
   saveLS('miquincena_income_goals', state.incomeGoals);
   saveLS('miquincena_savings', state.savings);
+  saveLS('miquincena_qplan', state.qplan);
   if (typeof cloudSave === 'function') cloudSave();
 }
 
@@ -258,7 +290,7 @@ function loadScript(src) {
   return new Promise(function (res, rej) { var el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
 }
 function cloudData() {
-  return JSON.parse(JSON.stringify({ transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts, savings: state.savings }));
+  return JSON.parse(JSON.stringify({ transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts, savings: state.savings, qplan: state.qplan || {} }));
 }
 function cloudDoc() { return firebase.firestore().collection('moneynes').doc(cloud.user.uid); }
 function initCloud() {
@@ -311,11 +343,11 @@ function onCloudUser(u) {
   }).catch(function (e) { console.error('Nube', e); cloud.error = e && e.code || 'error'; showToast('No se pudo leer la nube (' + cloud.error + ')'); render(); });
 }
 function applyCloud(d) {
-  var incoming = { transactions: d.transactions || [], budgets: d.budgets || {}, incomeGoals: d.incomeGoals || {}, debts: d.debts || [], savings: d.savings || state.savings };
+  var incoming = { transactions: d.transactions || [], budgets: d.budgets || {}, incomeGoals: d.incomeGoals || {}, debts: d.debts || [], savings: d.savings || state.savings, qplan: d.qplan || state.qplan || {} };
   if (JSON.stringify(incoming) === JSON.stringify(cloudData())) return;
   state.transactions = incoming.transactions; state.budgets = incoming.budgets;
-  state.incomeGoals = incoming.incomeGoals; state.debts = incoming.debts; state.savings = incoming.savings;
-  saveLS('miquincena_savings', state.savings);
+  state.incomeGoals = incoming.incomeGoals; state.debts = incoming.debts; state.savings = incoming.savings; state.qplan = incoming.qplan;
+  saveLS('miquincena_savings', state.savings); saveLS('miquincena_qplan', state.qplan);
   saveLS('miquincena_transactions', state.transactions); saveLS('miquincena_budgets', state.budgets);
   saveLS('miquincena_debts', state.debts); saveLS('miquincena_income_goals', state.incomeGoals);
   render();
@@ -385,18 +417,26 @@ function icon(name, size) {
     inArrow: '<line x1="17" y1="7" x2="7" y2="17"/><polyline points="7,9 7,17 15,17"/>',
     outArrow: '<line x1="7" y1="17" x2="17" y2="7"/><polyline points="9,7 17,7 17,15"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
+    list: '<line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+    flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+    chevDown: '<polyline points="6,9 12,15 18,9"/>',
     piggy: '<circle cx="13" cy="13" r="7"/><path d="M18 11h2v3h-2z"/><circle cx="10" cy="11" r="0.6" fill="currentColor" stroke="none"/><line x1="9" y1="20" x2="9" y2="22"/><line x1="17" y1="20" x2="17" y2="22"/>'
   };
   return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (paths[name] || '') + '</svg>';
 }
 
 /* ================= State ================= */
+function curQKeyEarly() { var t = new Date(); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + (t.getDate() <= 15 ? 1 : 2); }
 var state = {
-  tab: (function () { try { var t = localStorage.getItem('moneynes_tab'); return ['inicio', 'deudas', 'resumen', 'ahorro'].indexOf(t) >= 0 ? t : 'inicio'; } catch (e) { return 'inicio'; } })(),
+  tab: (function () { try { var t = localStorage.getItem('moneynes_tab'); return ['inicio', 'movimientos', 'plan', 'panel', 'deudas', 'resumen', 'ahorro', 'puntaje'].indexOf(t) >= 0 ? t : 'inicio'; } catch (e) { return 'inicio'; } })(),
   transactions: loadLS('miquincena_transactions', []),
   budgets: loadLS('miquincena_budgets', {}),
   incomeGoals: loadLS('miquincena_income_goals', {}),
   savings: loadLS('miquincena_savings', { name: '', target: 0, entries: [] }),
+  qplan: loadLS('miquincena_qplan', {}),
+  qpSel: null, qbDraft: null, movFilter: 'todos',
+  arrClosed: (function () { try { return localStorage.getItem('moneynes_arr_closed') === curQKeyEarly(); } catch (e) { return false; } })(),
   rq: null, rDay: null, saveAmt: '',
   debts: loadLS('miquincena_debts', []).map(function (d) { if (!d.type) d.type = 'deuda'; return d; }),
   resYear: new Date().getFullYear(),
@@ -1296,7 +1336,7 @@ var barsAnimated = {};
 /* ---- Backup ---- */
 function exportBackup() {
   var fromReset = state.sheet && state.sheet.kind === 'reset';
-  var data = { app: 'MoneyNes', version: 1, savedAt: new Date().toISOString(), transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts, savings: state.savings };
+  var data = { app: 'MoneyNes', version: 1, savedAt: new Date().toISOString(), transactions: state.transactions, budgets: state.budgets, incomeGoals: state.incomeGoals, debts: state.debts, savings: state.savings, qplan: state.qplan };
   var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1315,14 +1355,14 @@ function setResetText(v) {
 }
 function resetAll() {
   if ((state.resetText || '').trim().toUpperCase() !== 'BORRAR') return;
-  var before = { transactions: state.transactions, debts: state.debts, budgets: state.budgets, incomeGoals: state.incomeGoals, savings: state.savings };
-  state.transactions = []; state.debts = []; state.budgets = {}; state.incomeGoals = {}; state.savings = { name: '', target: 0, entries: [] };
+  var before = { transactions: state.transactions, debts: state.debts, budgets: state.budgets, incomeGoals: state.incomeGoals, savings: state.savings, qplan: state.qplan };
+  state.transactions = []; state.debts = []; state.budgets = {}; state.incomeGoals = {}; state.savings = { name: '', target: 0, entries: [] }; state.qplan = {};
   state.sheet = null; state.resetText = '';
   var beforePhotos = cardPhotos; cardPhotos = {}; savePhotos();
   persistAll();
   showToast('Se borraron todos los datos', function () {
     cardPhotos = beforePhotos; savePhotos();
-    state.transactions = before.transactions; state.debts = before.debts; state.budgets = before.budgets; state.incomeGoals = before.incomeGoals; state.savings = before.savings;
+    state.transactions = before.transactions; state.debts = before.debts; state.budgets = before.budgets; state.incomeGoals = before.incomeGoals; state.savings = before.savings; state.qplan = before.qplan;
   });
   render();
 }
@@ -1359,6 +1399,7 @@ function importBackup(input) {
       state.budgets = data.budgets || {};
       state.incomeGoals = data.incomeGoals || {};
       if (data.savings) state.savings = data.savings;
+      if (data.qplan && typeof data.qplan === 'object') state.qplan = data.qplan;
       persistAll();
       state.sheet = null;
       showToast('Copia restaurada');
@@ -1579,12 +1620,12 @@ function pendingRowHTML(x) {
   else html += '<button class="chip" style="flex-shrink:0;' + (x.info.days <= ALERT_DAYS ? 'color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';' : 'color:' + GOLD + ';border-color:' + GOLD + '88;') + '" onclick="openPay(\'' + x.d.id + '\')">Pagar</button></div>';
   return html;
 }
-function pendingHTML() {
-  var list = pendingList();
+function pendingHTML(skipIds) {
+  var list = pendingList().filter(function (x) { return !skipIds || skipIds.indexOf(x.d.id) < 0; });
   if (!list.length) return '';
   var urgent = list.filter(function (x) { return x.info.days <= ALERT_DAYS && !x.info.overdue; });
   var html = '<div class="card"' + (urgent.length ? ' style="border-color:' + EXPENSE + '88;"' : '') + '>';
-  html += '<div class="between" style="margin-bottom:2px;"><span class="label">Pagos pendientes</span><button class="link-btn" onclick="openSheet(\'pending\')">Ver todos</button></div>';
+  html += '<div class="between" style="margin-bottom:2px;"><span class="label">' + (skipIds && skipIds.length ? 'Próximos pagos' : 'Pagos pendientes') + '</span><button class="link-btn" onclick="openSheet(\'pending\')">Ver todos</button></div>';
   if (urgent.length) {
     var tot = urgent.reduce(function (s, x) { return s + Number(toPay(x.d)); }, 0);
     html += '<div class="row" style="gap:8px;color:' + T.alertTitle + ';font-weight:700;font-size:15px;margin:4px 0 2px;">' + icon('alert', 18) + '<span>' + (urgent.length === 1 ? 'Un pago vence' : urgent.length + ' pagos vencen') + ' en ' + ALERT_DAYS + ' días o menos · ' + fmtMoney(tot) + '</span></div>';
@@ -1613,20 +1654,20 @@ function renderInicio() {
   var saved = savedTotal(), target = provList().reduce(function (t, p) { return t + Number(p.target); }, 0);
   var html = '<div class="space-y">';
 
-  // Hero
-  html += '<div class="soft" style="background:var(--hero);color:var(--hero-ink);">';
-  html += '<div style="position:absolute;right:-18px;top:-18px;width:120px;height:120px;border-radius:50%;background:var(--chip-bg);"></div>';
-  html += '<div style="position:absolute;right:22px;top:22px;width:56px;height:56px;border-radius:50%;background:var(--hero-ink);color:var(--hero);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:28px;box-shadow:0 6px 0 rgba(0,0,0,.08);">$</div>';
-  html += '<span class="k">Disponible esta quincena</span>';
-  html += '<p class="big animated-num" data-anim-key="disp-' + y + m + q + '" data-anim-target="' + disp + '">' + fmtMoney(animState['disp-' + y + m + q] !== undefined ? animState['disp-' + y + m + q] : disp) + '</p>';
-  html += '<span class="pillsel">Quincena ' + q + ' · ' + MESES[m - 1].toLowerCase() + '</span>';
-  html += '<div class="split">';
-  html += '<div class="row" style="gap:8px;"><span class="ic">' + icon('inArrow', 15) + '</span><div><div style="font-size:12px;font-weight:600;opacity:.8;">Entró</div><div class="mono" style="font-size:16px;">' + fmtMoney(ing) + '</div></div></div>';
-  html += '<div class="row" style="gap:8px;"><span class="ic">' + icon('outArrow', 15) + '</span><div><div style="font-size:12px;font-weight:600;opacity:.8;">Salió</div><div class="mono" style="font-size:16px;">' + fmtMoney(gas) + '</div></div></div>';
-  html += '</div>';
-  if (savOut !== 0) html += '<p style="margin:10px 0 0;font-size:13px;font-weight:600;opacity:.8;">' + (savOut > 0 ? 'Colocó en ahorro: ' + fmtMoney(savOut) + '.' : 'Sacó del ahorro: ' + fmtMoney(-savOut) + '.') + '</p>';
-  if (gasCredit > 0) html += '<p style="margin:' + (savOut !== 0 ? '4px' : '10px') + ' 0 0;font-size:13px;font-weight:600;opacity:.8;">Con tarjeta de crédito: ' + fmtMoney(gasCredit) + '. No baja su disponible.</p>';
-  html += '</div>';
+  // Tres números de la quincena
+  var usado = r2(gas + savOut), qk = curQKey(), qpl = qPlan(qk);
+  html += '<div class="between" style="margin-bottom:-6px;"><span class="pillsel" style="background:var(--hero);color:var(--hero-ink);">Quincena ' + q + ' · ' + MESES[m - 1].toLowerCase() + '</span>' + (qpl.hasPlan ? '' : '<button class="link-btn" onclick="setTab(\'plan\')">Armar mi plan</button>') + '</div>';
+  html += threeNumsHTML(ing, usado, disp, 'q' + y + m + q);
+  var notes = [];
+  if (qpl.hasPlan) { var leftG = r2(qpl.gastos - qpl.real.gastos); notes.push(leftG >= 0 ? 'Según su plan, le quedan ' + fmtMoney(leftG) + ' para gastos.' : 'Se pasó ' + fmtMoney(-leftG) + ' de lo que planeó gastar.'); }
+  if (savOut !== 0) notes.push(savOut > 0 ? 'Usado incluye ' + fmtMoney(savOut) + ' que colocó en ahorro.' : 'Sacó ' + fmtMoney(-savOut) + ' del ahorro.');
+  if (gasCredit > 0) notes.push('Con tarjeta de crédito: ' + fmtMoney(gasCredit) + '. No baja su disponible.');
+  if (notes.length) html += '<p class="muted small" style="margin-top:8px;margin-left:4px;margin-right:4px;line-height:1.45;">' + notes.join(' ') + '</p>';
+  html += scoreMiniHTML();
+  html += arrancaHTML();
+  var arrIds = arrancaItems(qk).filter(function (it) { return it.group === 'Deudas' && !it.ignored && !it.done; }).map(function (it) { return it.key.slice(4); });
+
+  if (!state.form.editId) html += pendingHTML(arrIds);
 
   // Tiles
   var days = []; for (var d = r.from; d <= Math.min(r.to, now.getDate()); d++) days.push(sumBy(qtx.filter(function (t) { return t.type === 'gasto' && parseInt(t.date.split('-')[2], 10) === d; })));
@@ -1639,11 +1680,11 @@ function renderInicio() {
   html += '<div style="margin-top:auto;padding-top:10px;display:flex;align-items:center;gap:8px;"><span class="pillsel" style="padding:4px 10px;">' + (target > 0 ? Math.min(100, Math.round(saved / target * 100)) + '%' : 'Meta') + '</span><span style="margin-left:auto;opacity:.9;">' + icon('target', 30) + '</span></div></button>';
   html += '</div>';
 
-  if (!state.form.editId) html += pendingHTML();
+
 
   // Recent
   var recent = state.transactions.slice().sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }).slice(0, 6);
-  html += '<div><div class="between" style="margin-bottom:4px;"><p class="sec-title">Actividad reciente</p>' + (recent.length ? '<button class="link-btn" onclick="setTab(\'resumen\')">Ver todo</button>' : '') + '</div>';
+  html += '<div><div class="between" style="margin-bottom:4px;"><p class="sec-title">Actividad reciente</p>' + (recent.length ? '<button class="link-btn" onclick="setTab(\'movimientos\')">Ver todo</button>' : '') + '</div>';
   html += recent.length ? '<div class="card" style="padding:6px 14px;">' + recent.map(txRowHTML).join('') + '</div>' : '<div class="card">' + emptyState('receipt', 'Toque el botón + para agregar su primer gasto o ingreso.') + '</div>';
   html += '</div></div>';
   return html;
@@ -1802,18 +1843,7 @@ function renderResumen() {
   });
   html += '</div>';
 
-  // 5. Movements
-  var sorted = monthTx.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-  var q1s = sorted.filter(function (t) { return getQuincena(t.date) === 1; });
-  var q2s = sorted.filter(function (t) { return getQuincena(t.date) === 2; });
-  html += '<div class="card"><div class="between"><span class="label">Movimientos</span><span class="muted small">Toque uno para editar o borrar</span></div>';
-  if (monthTx.length === 0) {
-    html += emptyState('piggy', 'No hay movimientos este mes todavía.');
-  } else {
-    if (q2s.length > 0) { html += '<p class="q-title">Quincena 2</p>' + q2s.map(txRowHTML).join(''); }
-    if (q1s.length > 0) { html += '<p class="q-title">Quincena 1</p>' + q1s.map(txRowHTML).join(''); }
-  }
-  html += '</div>';
+  html += '<button class="card row" style="width:100%;gap:12px;font:inherit;color:inherit;text-align:left;cursor:pointer;" onclick="setTab(\'movimientos\')"><span style="color:var(--muted);">' + icon('list', 20) + '</span><span style="flex:1;"><b>Movimientos de ' + MESES[month - 1].toLowerCase() + '</b><br><span class="muted small">' + monthTx.length + (monthTx.length === 1 ? ' movimiento' : ' movimientos') + '</span></span>' + icon('chevRight', 16) + '</button>';
   html += '<div style="border-top:1px solid var(--border);margin:28px 0 4px;padding-top:18px;"><span class="label">Gráficas del año</span></div>';
   html += renderGraficas();
   html += '</div>';
@@ -2427,6 +2457,9 @@ function sheetHTML() {
     body += '<button class="sheet-item" onclick="pickBackup()">' + icon('upload', 18) + ' Abrir un archivo de MoneyNes</button>';
     body += '<input id="backupFile" type="file" accept="application/json,.json" style="display:none;" onchange="importBackup(this)">';
     body += '<button class="sheet-item" style="color:' + EXPENSE + ';margin-top:6px;" onclick="openReset()">' + icon('trash', 18) + ' Empezar de cero</button>';
+  } else if (s.kind === 'qbucket') {
+    body += qbucketSheetHTML();
+    if (!body) return '';
   } else if (s.kind === 'reset') {
     var n = state.transactions.length, nd = state.debts.length;
     body += '<p style="font-size:18px;font-weight:700;margin:0 0 6px;color:' + EXPENSE + ';">Empezar de cero</p>';
@@ -2440,30 +2473,502 @@ function sheetHTML() {
   return '<div class="sheet-back" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div class="sheet-grip"></div>' + body + '</div></div>';
 }
 
+/* ================= Plan por quincena, Arranca la quincena y Puntaje ================= */
+function qKeyOf(y, m, q) { return y + '-' + pad2(m) + '-' + q; }
+function curQKey() { var t = new Date(); return qKeyOf(t.getFullYear(), t.getMonth() + 1, getQuincena(todayISO())); }
+function qParse(k) {
+  var a = String(k).split('-'), y = Number(a[0]), m = Number(a[1]), q = Number(a[2]) === 2 ? 2 : 1, r = quincenaRange(y, m, q);
+  return { y: y, m: m, q: q, ym: y + '-' + pad2(m), from: r.from, to: r.to, fromISO: y + '-' + pad2(m) + '-' + pad2(r.from), toISO: y + '-' + pad2(m) + '-' + pad2(r.to) };
+}
+function qShift(k, n) { var p = qParse(k), idx = (p.y * 12 + p.m - 1) * 2 + (p.q - 1) + n, mi = Math.floor(idx / 2); return qKeyOf(Math.floor(mi / 12), mi % 12 + 1, idx % 2 + 1); }
+function qLabel(k) { var p = qParse(k); return 'Quincena ' + p.q + ' de ' + MESES[p.m - 1].toLowerCase(); }
+function qTx(k) { var p = qParse(k); return txInRange(p.y, p.m, p.from, p.to); }
+function qIncomeReal(k) { return r2(sumBy(qTx(k).filter(function (t) { return t.type === 'ingreso'; }))); }
+function qIncomeAvg(k) {
+  var vals = [];
+  for (var i = 1; i <= 8 && vals.length < 4; i++) { var v = qIncomeReal(qShift(k, -i)); if (v > 0) vals.push(v); }
+  return vals.length ? Math.round(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) : 0;
+}
+function qPlanRaw(k) { return (state.qplan && typeof state.qplan === 'object' && state.qplan[k]) || {}; }
+function qPlanEdit(k) { if (!state.qplan || typeof state.qplan !== 'object') state.qplan = {}; if (!state.qplan[k]) state.qplan[k] = {}; return state.qplan[k]; }
+function qSavingsPlan(k) {
+  if (!provList().length) return 0;
+  var p = qParse(k), pl = savPlan();
+  if (ymNum(p.ym) < ymNum(pl.start)) return 0;
+  var mt = planMonthlyTotal();
+  if (pl.mode === 'fin') return p.q === 2 ? mt : 0;
+  if (pl.mode === 'split') return r2(p.q === 1 ? mt / 2 : mt - r2(mt / 2));
+  return p.q === 1 ? mt : 0;
+}
+function qSavingsReal(k) { var p = qParse(k); return savingsFlow(p.fromISO, p.toISO); }
+function qDebtsReal(k) { return r2(sumBy(qTx(k).filter(function (t) { return t.type === 'gasto' && t.debtId; }))); }
+function qSpendReal(k) { return r2(cashOut(qTx(k).filter(function (t) { return !t.debtId; }))); }
+function qDebtPaidIn(d, k) { var p = qParse(k); return r2(sumBy(state.transactions.filter(function (t) { return t.debtId === d.id && t.date >= p.fromISO && t.date <= p.toISO; }))); }
+function qDebtItems(k) {
+  var p = qParse(k), isCur = k === curQKey(), out = [];
+  state.debts.forEach(function (d) {
+    if (d.type === 'tarjeta') {
+      if (!d.dueDate) return;
+      var inQ = d.dueDate >= p.fromISO && d.dueDate <= p.toISO;
+      var late = isCur && d.dueDate < p.fromISO && toPay(d) > 0.005;
+      if (!inQ && !late) return;
+      var left = r2(toPay(d));
+      out.push({ d: d, amount: left, done: left <= 0.005, paid: qDebtPaidIn(d, k), due: d.dueDate, overdue: late || (isCur && d.dueDate < todayISO() && left > 0.005) });
+    } else if (d.type === 'deuda' || d.type === 'fijo') {
+      if (!d.day || !(Number(d.amount) > 0)) return;
+      if (d.type === 'deuda' && d.balance != null && Number(d.balance) <= 0) return;
+      var day = Math.min(Number(d.day), lastDayOf(p.ym));
+      var due = p.ym + '-' + pad2(day);
+      var inQ2 = day >= p.from && day <= p.to;
+      var lateQ1 = isCur && p.q === 2 && day < p.from;
+      if (!inQ2 && !lateQ1) return;
+      var paid = paymentsOf(d, p.y, p.m).length > 0 || (d.paidMarks || []).indexOf(p.ym) >= 0;
+      if (lateQ1 && paid) return;
+      var amt = d.balance != null && Number(d.balance) > 0 ? Math.min(Number(d.amount), Number(d.balance)) : Number(d.amount);
+      out.push({ d: d, amount: r2(amt), done: paid, paid: qDebtPaidIn(d, k), due: due, overdue: !paid && isCur && due < todayISO() });
+    }
+  });
+  return out.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+}
+function qPlan(k) {
+  var raw = qPlanRaw(k), p = qParse(k), items = qDebtItems(k);
+  var real = { income: qIncomeReal(k), gastos: qSpendReal(k), ahorro: qSavingsReal(k), deudas: qDebtsReal(k) };
+  var avg = qIncomeAvg(k);
+  var sug = {};
+  sug.income = Math.max(real.income, avg);
+  sug.ahorro = qSavingsPlan(k);
+  sug.deudas = r2(items.reduce(function (s, x) { return s + (x.done ? 0 : x.amount); }, 0) + real.deudas);
+  var income = raw.income != null ? Number(raw.income) : sug.income;
+  var ahorro = raw.ahorro != null ? Number(raw.ahorro) : sug.ahorro;
+  var deudas = raw.deudas != null ? Number(raw.deudas) : sug.deudas;
+  var budget = Number(state.budgets[monthKey(p.y, p.m)]) || 0;
+  sug.gastos = budget > 0 ? r2(budget / 2) : r2(Math.max(0, income - ahorro - deudas));
+  var gastos = raw.gastos != null ? Number(raw.gastos) : sug.gastos;
+  return { key: k, income: r2(income), gastos: r2(gastos), ahorro: r2(ahorro), deudas: r2(deudas), free: r2(income - gastos - ahorro - deudas),
+    real: real, sug: sug, avg: avg, items: items, set: raw, estimated: raw.income == null, hasPlan: raw.income != null || raw.gastos != null || raw.ahorro != null || raw.deudas != null };
+}
+
+/* ---- Plan: acciones ---- */
+var QB_NAMES = { income: 'Ingreso esperado', gastos: 'Gastos', ahorro: 'Ahorro y provisiones', deudas: 'Deudas' };
+function qSel() { return state.qpSel || curQKey(); }
+function qGo(n) { state.qpSel = qShift(qSel(), n); render(); }
+function openQBucket(field) {
+  var pl = qPlan(qSel());
+  state.qbDraft = { field: field, key: qSel(), amount: String(pl[field] || '') };
+  state.sheet = { kind: 'qbucket' }; render();
+  var el = document.getElementById('qbInput'); if (el) { try { el.focus(); el.select(); } catch (e) {} }
+}
+function setQB(v) { state.qbDraft.amount = v; }
+function pickQB(v) { state.qbDraft.amount = String(r2(v)); render(); }
+function saveQB(auto) {
+  var x = state.qbDraft; if (!x) return;
+  var plan = qPlanEdit(x.key), before = plan[x.field];
+  if (auto) { delete plan[x.field]; }
+  else {
+    var v = parseFloat(String(x.amount).replace(',', '.'));
+    if (!(v >= 0)) { flashError('qbBox'); return; }
+    plan[x.field] = r2(v);
+  }
+  state.sheet = null; persistAll();
+  showToast(QB_NAMES[x.field] + (auto ? ': cálculo automático' : ': ' + fmtMoney(plan[x.field])), function () { var pp = qPlanEdit(x.key); if (before == null) delete pp[x.field]; else pp[x.field] = before; });
+  render();
+}
+function qMoveFree(field) {
+  var k = qSel(), pl = qPlan(k); if (!(pl.free > 0.005)) return;
+  var plan = qPlanEdit(k), before = JSON.parse(JSON.stringify(plan));
+  if (plan.income == null) plan.income = pl.income;
+  plan[field] = r2(pl[field] + pl.free);
+  persistAll();
+  showToast('Pasó ' + fmtMoney(pl.free) + ' a ' + QB_NAMES[field], function () { state.qplan[k] = before; });
+  render();
+}
+
+/* ---- Arranca la quincena ---- */
+function arrancaItems(k) {
+  var pl = qPlan(k), out = [];
+  if (pl.income > 0) out.push({ key: 'ing', group: 'Ingresos', icon: 'inArrow', name: 'Ingreso de la quincena', sub: pl.estimated ? 'Estimado' : 'Su plan', amount: pl.income, done: pl.real.income > 0, doneText: 'Lleva ' + fmtMoney(pl.real.income), act: 'arrIncome(' + pl.income + ')' });
+  if (pl.ahorro > 0) {
+    var acc = savPlan().account;
+    out.push({ key: 'aho', group: 'Ahorro', icon: 'piggy', name: 'Aporte' + (acc ? ' a ' + acc : ' a su ahorro'), sub: provList().length > 1 ? 'Se reparte en sus ' + provList().length + ' provisiones' : 'Ahorro y provisiones', amount: pl.ahorro,
+      done: pl.real.ahorro >= pl.ahorro - 0.005, doneText: 'Colocó ' + fmtMoney(pl.real.ahorro), act: 'arrSave(' + r2(Math.max(0, pl.ahorro - pl.real.ahorro)) + ')' });
+  }
+  pl.items.forEach(function (x) {
+    out.push({ key: 'deu-' + x.d.id, group: 'Deudas', icon: x.d.type === 'tarjeta' ? 'card' : x.d.type === 'fijo' ? 'receipt' : 'landmark', name: x.d.name,
+      sub: (x.overdue ? 'Venció el ' : 'Vence el ') + dayLabelOf(x.due), late: x.overdue, amount: x.done ? (x.paid || x.amount) : x.amount, done: x.done, doneText: 'Pagado', act: 'openPay(\'' + x.d.id + '\')' });
+  });
+  var ign = qPlanRaw(k).ignored || [];
+  out.forEach(function (it) { it.ignored = ign.indexOf(it.key) >= 0; });
+  return out;
+}
+function arrIncome(amt) {
+  resetForm('ingreso'); state.form.amount = amt > 0 ? String(amt) : '';
+  state.sheet = { kind: 'add' }; render();
+}
+function arrSave(amt) {
+  openDeposit();
+  if (amt > 0) { state.depDraft.amount = String(amt); render(); }
+}
+function arrIgnore(key, on) {
+  var k = curQKey(), plan = qPlanEdit(k), list = plan.ignored || [];
+  plan.ignored = on ? list.concat(list.indexOf(key) >= 0 ? [] : [key]) : list.filter(function (x) { return x !== key; });
+  persistAll();
+  if (on) showToast('Lo quitó de esta quincena', function () { var p2 = qPlanEdit(k); p2.ignored = (p2.ignored || []).filter(function (x) { return x !== key; }); });
+  render();
+}
+function arrShowIgnored() { var plan = qPlanEdit(curQKey()), before = (plan.ignored || []).slice(); plan.ignored = []; persistAll(); showToast('Volvieron ' + before.length + ' a la lista', function () { qPlanEdit(curQKey()).ignored = before; }); render(); }
+function toggleArr() { state.arrClosed = !state.arrClosed; try { localStorage.setItem('moneynes_arr_closed', state.arrClosed ? curQKey() : ''); } catch (e) {} render(); }
+var GROUP_TONE = { Ingresos: 'income', Ahorro: 'purple', Deudas: 'expense' };
+function groupPill(g) { var c = g === 'Ingresos' ? INCOME : g === 'Ahorro' ? T.purple : EXPENSE; return '<span class="pill" style="background:' + c + '22;color:' + c + ';">' + g + '</span>'; }
+function arrancaHTML() {
+  var k = curQKey(), p = qParse(k), items = arrancaItems(k);
+  var vis = items.filter(function (it) { return !it.ignored; });
+  var pend = vis.filter(function (it) { return !it.done; }), nIgn = items.length - vis.length;
+  if (!items.length) return '';
+  if (!pend.length) {
+    if (!vis.length) return '<div class="card row" style="gap:10px;padding:12px 16px;"><span class="muted small" style="flex:1;">Quitó todo de la lista de esta quincena.</span><button class="link-btn" onclick="arrShowIgnored()">Mostrar</button></div>';
+    return '<div class="card row arr-done" style="gap:12px;padding:14px 16px;"><span class="arr-check">' + icon('check', 16) + '</span><div style="flex:1;min-width:0;"><p style="margin:0;font-weight:800;">Quincena arrancada</p><p class="muted small" style="margin:2px 0 0;">Ya apartó todo lo de su plan para la ' + qLabel(k).toLowerCase() + '.</p></div></div>';
+  }
+  var closed = state.arrClosed;
+  var html = '<div class="card arr">';
+  html += '<button class="between arr-head" onclick="toggleArr()" aria-expanded="' + (!closed) + '"><span style="text-align:left;"><span style="display:block;font-size:17px;font-weight:800;">Arranque la quincena ' + p.q + '</span><span class="muted small">' + (vis.length - pend.length) + ' de ' + vis.length + ' listos · faltan ' + fmtMoney(pend.filter(function (it) { return it.group !== 'Ingresos'; }).reduce(function (s, it) { return s + it.amount; }, 0)) + ' por apartar</span></span><span class="icon-btn arr-chev' + (closed ? '' : ' open') + '" style="width:34px;height:34px;border-radius:50%;">' + icon('chevDown', 16) + '</span></button>';
+  if (!closed) {
+    html += '<p class="muted small" style="margin:10px 0 4px;line-height:1.45;">Esto es lo que toca apartar primero, apenas le entra el dinero. Toque Agregar y elija de dónde sale.</p>';
+    var groups = ['Ingresos', 'Ahorro', 'Deudas'];
+    groups.forEach(function (g) {
+      var gi = vis.filter(function (it) { return it.group === g; });
+      if (!gi.length) return;
+      html += '<div style="margin-top:12px;">' + groupPill(g) + '</div>';
+      gi.forEach(function (it, i) {
+        html += '<div class="arr-item' + (it.done ? ' done' : '') + '" style="animation-delay:' + (i * 0.05) + 's;">';
+        html += '<div class="row" style="gap:12px;"><span class="arr-ic">' + icon(it.icon, 18) + '</span><div style="flex:1;min-width:0;"><p class="truncate" style="margin:0;font-weight:700;">' + escapeHtml(it.name) + '</p><p class="small" style="margin:2px 0 0;color:' + (it.late && !it.done ? EXPENSE : 'var(--muted)') + ';">' + escapeHtml(it.done ? it.doneText : it.sub) + '</p></div>';
+        html += '<span class="mono" style="font-weight:800;' + (it.done ? 'text-decoration:line-through;opacity:.55;' : '') + '">' + fmtMoney(it.amount) + '</span></div>';
+        if (!it.done) html += '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px;"><button class="chip" onclick="arrIgnore(\'' + it.key + '\', true)">Ignorar</button><button class="chip arr-add" onclick="' + it.act + '">' + icon('plus', 14) + ' Agregar</button></div>';
+        html += '</div>';
+      });
+    });
+    if (nIgn) html += '<button class="link-btn" style="padding:12px 0 0;" onclick="arrShowIgnored()">' + nIgn + (nIgn === 1 ? ' ignorado' : ' ignorados') + ' · Mostrar</button>';
+  }
+  html += '</div>';
+  return html;
+}
+
+/* ---- Tres números ---- */
+function threeNumsHTML(ing, usado, disp, keyBase) {
+  var cell = function (lbl, color, val, anim) {
+    var h = '<div class="card num3"><span class="pill" style="background:' + color + '22;color:' + color + ';">' + lbl + '</span>';
+    h += anim ? '<p class="mono animated-num" data-anim-key="' + anim + '" data-anim-target="' + val + '">' + fmtMoney(animState[anim] !== undefined ? animState[anim] : val) + '</p>' : '<p class="mono">' + fmtMoney(val) + '</p>';
+    return h + '</div>';
+  };
+  return '<div class="grid-3 nums3">' + cell('Entró', INCOME, ing, keyBase + 'i') + cell('Usado', EXPENSE, usado, keyBase + 'u') + cell('Disponible', disp >= 0 ? GOLD : EXPENSE, disp, keyBase + 'd') + '</div>';
+}
+
+/* ---- Puntaje ---- */
+function scoreFor(y, m) {
+  var ym = y + '-' + pad2(m), now = new Date(), today = todayISO(), last = lastDayOf(ym);
+  var isCur = ym === curYM(); if (ymNum(ym) > ymNum(curYM())) return null;
+  var asOf = isCur ? today : ym + '-' + pad2(last), parts = [];
+  if (!state.transactions.some(function (t) { return t.date.slice(0, 7) === ym; })) return null;
+  // 1. Pagos a tiempo (solo desde el primer mes en que anotó un pago de deuda en la app)
+  var firstPay = null;
+  state.transactions.forEach(function (t) { if (t.debtId && (!firstPay || t.date < firstPay)) firstPay = t.date; });
+  state.debts.forEach(function (d) { (d.paidMarks || []).forEach(function (x) { if (!firstPay || x + '-01' < firstPay) firstPay = x + '-01'; }); });
+  var tot = 0, got = 0, lateNames = [];
+  if (firstPay && ymNum(ym) >= ymNum(firstPay.slice(0, 7))) state.debts.forEach(function (d) {
+    if (d.type === 'deuda' || d.type === 'fijo') {
+      if (!d.day || !(Number(d.amount) > 0)) return;
+      var due = ym + '-' + pad2(Math.min(Number(d.day), last));
+      if (due > asOf) return;
+      var pays = paymentsOf(d, y, m), marked = (d.paidMarks || []).indexOf(ym) >= 0;
+      if (!pays.length && !marked && d.type === 'deuda' && d.balance != null && Number(d.balance) <= 0) return;
+      tot += 1;
+      if (marked || pays.some(function (t) { return t.date <= due; })) got += 1;
+      else if (pays.length) { got += 0.5; lateNames.push(d.name); }
+      else lateNames.push(d.name);
+    } else if (d.type === 'tarjeta') {
+      var pays2 = paymentsOf(d, y, m);
+      if (d.dueDate && d.dueDate.slice(0, 7) === ym && d.dueDate <= asOf) {
+        tot += 1;
+        if (toPay(d) <= 0.005 || pays2.some(function (t) { return t.date <= d.dueDate; })) got += 1;
+        else if (pays2.length) { got += 0.5; lateNames.push(d.name); }
+        else lateNames.push(d.name);
+      } else if (pays2.length) { tot += 1; got += 1; }
+    }
+  });
+  if (tot > 0) parts.push({ id: 'pagos', name: 'Pagos a tiempo', max: 40, pts: 40 * got / tot,
+    text: lateNames.length ? 'Pagó a tiempo ' + Math.floor(got) + ' de ' + tot + '. Atrasado: ' + lateNames.slice(0, 2).join(', ') + (lateNames.length > 2 ? ' y ' + (lateNames.length - 2) + ' más' : '') + '.' : 'Pagó a tiempo ' + tot + ' de ' + tot + '.',
+    tip: lateNames.length ? 'Pague ' + lateNames[0] + ' antes de su fecha.' : '' });
+  // 2. Aporte de ahorro
+  if (provList().length && ymNum(ym) >= ymNum(savPlan().start)) {
+    var mt = planMonthlyTotal(), pl = savPlan(), day = isCur ? now.getDate() : last, exp = 0;
+    if (pl.mode === 'fin') exp = day >= last ? mt : 0;
+    else if (pl.mode === 'split') exp = day >= last ? mt : day >= 15 ? r2(mt / 2) : 0;
+    else exp = day >= 15 ? mt : 0;
+    var dep = savingsFlow(ym + '-01', ym + '-31');
+    if (exp > 0) parts.push({ id: 'ahorro', name: 'Aporte de ahorro', max: 30, pts: 30 * Math.max(0, Math.min(1, dep / exp)),
+      text: 'Colocó ' + fmtMoney(Math.max(0, dep)) + ' de ' + fmtMoney(exp) + '.', tip: dep < exp - 0.005 ? 'Coloque ' + fmtMoney(r2(exp - Math.max(0, dep))) + ' en su ahorro.' : '' });
+  }
+  // 3. Deuda baja o sube
+  var withBal = state.debts.filter(function (d) { return d.type === 'tarjeta' || d.type === 'deuda'; });
+  if (withBal.length) {
+    var mtx = state.transactions.filter(function (t) { return t.type === 'gasto' && t.date.slice(0, 7) === ym && t.date <= asOf; });
+    var paid = sumBy(mtx.filter(function (t) { return t.debtId && withBal.some(function (d) { return d.id === t.debtId; }); }));
+    var charged = sumBy(mtx.filter(function (t) { return !!t.cardId; }));
+    if (paid > 0 || charged > 0) {
+      var net = paid - charged, ratio = Math.max(-1, Math.min(1, net / Math.max(paid, charged, 1)));
+      parts.push({ id: 'deuda', name: 'Su deuda', max: 30, pts: 15 + 15 * ratio,
+        text: net >= 0 ? 'Bajó su deuda ' + fmtMoney(net) + ' (pagó ' + fmtMoney(paid) + ', cargó ' + fmtMoney(charged) + ' a tarjetas).' : 'Su deuda subió ' + fmtMoney(-net) + ' (cargó ' + fmtMoney(charged) + ' a tarjetas, pagó ' + fmtMoney(paid) + ').',
+        tip: net < 0 ? 'Use menos la tarjeta o abone más este mes.' : '' });
+    }
+  } else if (state.debts.length || state.transactions.length) {
+    parts.push({ id: 'deuda', name: 'Su deuda', max: 30, pts: 30, text: 'No tiene deudas anotadas.', tip: '' });
+  }
+  if (!parts.length) return null;
+  var max = parts.reduce(function (s, x) { return s + x.max; }, 0), pts = parts.reduce(function (s, x) { return s + x.pts; }, 0);
+  return { ym: ym, score: Math.round(pts / max * 100), parts: parts };
+}
+function scoreNow() {
+  var t = new Date(), y = t.getFullYear(), m = t.getMonth() + 1, cur = scoreFor(y, m);
+  var pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y, prev = scoreFor(py, pm);
+  return { cur: cur, prev: prev, prevName: MESES[pm - 1].toLowerCase(), diff: cur && prev ? cur.score - prev.score : null };
+}
+function scoreWord(s) { return s >= 90 ? 'Excelente' : s >= 70 ? 'Muy bien' : s >= 40 ? 'Va bien' : 'Hay que ajustar'; }
+function scoreColor(s) { return s >= 70 ? INCOME : s >= 40 ? GOLD : EXPENSE; }
+function diffText(sn) { if (sn.diff == null) return 'Primer mes con puntaje'; if (sn.diff === 0) return 'Igual que en ' + sn.prevName; return (sn.diff > 0 ? '+' : '') + sn.diff + ' pts desde ' + sn.prevName; }
+function scoreMiniHTML() {
+  var sn = scoreNow(); if (!sn.cur) return '';
+  var s = sn.cur.score;
+  var html = '<button class="card score-mini" onclick="setTab(\'puntaje\')">';
+  html += '<div style="text-align:left;"><span class="label">Su puntaje</span><div class="row" style="gap:10px;margin-top:2px;"><span class="score-n animated-num-int" style="color:' + scoreColor(s) + ';">' + s + '</span><span class="small" style="font-weight:600;color:' + (sn.diff > 0 ? INCOME : sn.diff < 0 ? EXPENSE : 'var(--muted)') + ';">' + diffText(sn) + '</span></div></div>';
+  html += '<span class="row" style="gap:4px;font-weight:700;font-size:14px;margin-left:auto;">Ver ' + icon('chevRight', 16) + '</span></button>';
+  return html;
+}
+function gaugeSVG(s, size) {
+  var r = 42, c = Math.PI * r, len = c * Math.max(0, Math.min(100, s)) / 100;
+  return '<svg class="gauge" width="' + size + '" height="' + (size * 0.6) + '" viewBox="0 0 100 60"><path d="M8 52 A42 42 0 0 1 92 52" fill="none" stroke="var(--soft-line)" stroke-width="10" stroke-linecap="round"/>' +
+    '<path class="gauge-fill" d="M8 52 A42 42 0 0 1 92 52" fill="none" stroke="' + scoreColor(s) + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + len.toFixed(1) + ' ' + c.toFixed(1) + '" style="--glen:' + len.toFixed(1) + ';--gc:' + c.toFixed(1) + ';"/></svg>';
+}
+function renderPuntaje() {
+  var sn = scoreNow(), html = '<div class="space-y">';
+  if (!sn.cur) {
+    html += '<div class="card">' + emptyState('target', 'Todavía no hay datos para su puntaje. Anote sus pagos y su ahorro, y aquí lo verá.') + '</div></div>';
+    return html;
+  }
+  var s = sn.cur.score;
+  html += '<div class="soft" style="background:var(--yellow);text-align:center;padding:22px 18px 20px;">';
+  html += '<div style="position:relative;display:inline-block;">' + gaugeSVG(s, 220) + '<div style="position:absolute;left:0;right:0;bottom:2px;"><span class="score-big">' + s + '</span></div></div>';
+  html += '<p style="margin:6px 0 2px;font-size:18px;font-weight:800;">' + scoreWord(s) + '</p>';
+  html += '<p class="small" style="margin:0;font-weight:600;color:' + (sn.diff > 0 ? INCOME : sn.diff < 0 ? EXPENSE : 'var(--muted)') + ';">' + diffText(sn) + '</p></div>';
+  html += '<div class="card"><span class="label">Por qué tiene ' + s + '</span>';
+  sn.cur.parts.forEach(function (x, i) {
+    var r = x.pts / x.max, prevPart = sn.prev ? sn.prev.parts.filter(function (z) { return z.id === x.id; })[0] : null;
+    var d = prevPart ? Math.round(x.pts - prevPart.pts) : null;
+    html += '<div style="padding:12px 0;' + (i ? 'border-top:1px solid var(--line);' : '') + '"><div class="between"><b>' + x.name + '</b><span class="mono">' + Math.round(x.pts) + ' / ' + x.max + (d ? ' <span class="small" style="color:' + (d > 0 ? INCOME : EXPENSE) + ';">' + (d > 0 ? '+' : '') + d + '</span>' : '') + '</span></div>';
+    html += '<div style="margin:8px 0 6px;">' + '<div class="progress" style="height:8px;"><div class="progress-fill" style="width:' + Math.round(r * 100) + '%;background:' + scoreColor(r * 100) + ';"></div></div></div>';
+    html += '<p class="muted small" style="margin:0;">' + escapeHtml(x.text) + '</p></div>';
+  });
+  html += '</div>';
+  var tips = sn.cur.parts.filter(function (x) { return x.tip; }).sort(function (a, b) { return a.pts / a.max - b.pts / b.max; });
+  if (tips.length) {
+    html += '<div class="card"><span class="label">Para subirlo este mes</span>';
+    tips.forEach(function (x) { html += '<div class="row" style="gap:10px;padding:10px 0 0;"><span style="color:' + GOLD + ';">' + icon('trendUp', 16) + '</span><span>' + escapeHtml(x.tip) + '</span></div>'; });
+    html += '</div>';
+  }
+  // Historial 6 meses
+  var t = new Date(), hist = [];
+  for (var i = 5; i >= 0; i--) { var dt = new Date(t.getFullYear(), t.getMonth() - i, 1); var sc = scoreFor(dt.getFullYear(), dt.getMonth() + 1); hist.push({ n: MESES[dt.getMonth()].slice(0, 3), s: sc ? sc.score : null }); }
+  if (hist.filter(function (h) { return h.s != null; }).length > 1) {
+    html += '<div class="card"><span class="label">Mes a mes</span><div class="row" style="gap:8px;align-items:flex-end;height:110px;margin-top:12px;">';
+    hist.forEach(function (h, i) {
+      html += '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;"><span class="small mono">' + (h.s != null ? h.s : '') + '</span><div class="rbar grow" style="width:70%;border-radius:8px 8px 4px 4px;height:' + (h.s != null ? Math.max(4, h.s * 0.7) : 4) + 'px;background:' + (h.s != null ? scoreColor(h.s) : 'var(--soft-line)') + ';animation-delay:' + (i * 0.05) + 's;"></div><span class="muted small">' + h.n + '</span></div>';
+    });
+    html += '</div></div>';
+  }
+  html += '<p class="muted small" style="margin:4px 4px 0;line-height:1.45;">Se calcula con lo que usted anota en MoneyNes: si paga a tiempo (40), si cumple su aporte de ahorro (30) y si su deuda baja (30). Cuenta desde que empezó a anotar sus pagos aquí. No es el puntaje de crédito de un banco.</p>';
+  html += '</div>';
+  return html;
+}
+
+/* ---- Pestaña Plan ---- */
+function donutSVG(parts, size, center) {
+  var r = 40, c = 2 * Math.PI * r, total = parts.reduce(function (s, p) { return s + Math.max(0, p.v); }, 0), off = 0;
+  var n = parts.filter(function (p) { return p.v > 0; }).length, gap = n > 1 ? 2.2 : 0;
+  var html = '<svg class="donut" width="' + size + '" height="' + size + '" viewBox="0 0 100 100"><circle cx="50" cy="50" r="' + r + '" fill="none" stroke="var(--soft-line)" stroke-width="12"/>';
+  if (total > 0) parts.forEach(function (p) {
+    if (!(p.v > 0)) return;
+    var len = p.v / total * c;
+    html += '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="' + p.color + '" stroke-width="12" stroke-dasharray="' + Math.max(0.5, len - gap).toFixed(2) + ' ' + c.toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 50 50)"/>';
+    off += len;
+  });
+  return html + '</svg>';
+}
+function bucketColors() { return { gastos: T.bar, ahorro: T.purple, deudas: T.expense }; }
+function renderPlan() {
+  var k = qSel(), p = qParse(k), pl = qPlan(k), col = bucketColors(), isCur = k === curQKey();
+  var html = '<div class="space-y">';
+  html += '<div class="between"><button class="icon-btn" onclick="qGo(-1)" aria-label="Quincena anterior">' + icon('chevLeft', 18) + '</button>';
+  html += '<div style="text-align:center;"><h2 class="font-display" style="margin:0;font-size:18px;">' + qLabel(k) + '</h2><span class="muted small">Del ' + p.from + ' al ' + p.to + (isCur ? ' · esta quincena' : '') + '</span></div>';
+  html += '<button class="icon-btn" onclick="qGo(1)" aria-label="Quincena siguiente">' + icon('chevRight', 18) + '</button></div>';
+  if (!isCur) html += '<div style="text-align:center;margin-top:8px;"><button class="link-btn" style="padding:0;" onclick="state.qpSel=null;render()">Volver a esta quincena</button></div>';
+
+  // Ingreso
+  html += '<button class="soft plan-income" style="display:block;background:var(--hero);color:var(--hero-ink);width:100%;text-align:left;font:inherit;cursor:pointer;" onclick="openQBucket(\'income\')">';
+  html += '<div class="between"><span class="k">Ingreso esperado</span><span class="row" style="gap:4px;font-size:13px;font-weight:700;">' + icon('pencil', 14) + ' Cambiar</span></div>';
+  html += '<p class="big" style="margin:6px 0 4px;">' + fmtMoney(pl.income) + '</p>';
+  html += '<span style="font-size:13px;font-weight:600;opacity:.85;">' + (pl.estimated ? (pl.income > 0 ? 'Estimado con sus últimas quincenas. Ponga cuánto espera.' : 'Ponga cuánto espera recibir esta quincena.') : 'Usted lo puso') + (pl.real.income > 0 ? ' · Ya entró ' + fmtMoney(pl.real.income) : '') + '</span></button>';
+
+  // Dona
+  var segs = [{ v: pl.gastos, color: col.gastos }, { v: pl.ahorro, color: col.ahorro }, { v: pl.deudas, color: col.deudas }];
+  if (pl.free > 0.005) segs.push({ v: pl.free, color: 'var(--soft-line)' });
+  var base = Math.max(pl.income, pl.gastos + pl.ahorro + pl.deudas) || 1;
+  var pct = function (v) { return Math.round(v / base * 100) + '%'; };
+  var allSet = Math.abs(pl.free) < 0.01 && pl.income > 0;
+  html += '<div class="card"><div class="row" style="gap:14px;align-items:center;">';
+  html += '<div style="position:relative;flex-shrink:0;">' + donutSVG(segs, 124) + '<div class="donut-c">' + (allSet ? '<span style="color:' + INCOME + ';">' + icon('check', 20) + '</span><span>Todo asignado</span>' : pl.free > 0 ? '<b class="mono">' + fmtMoney(pl.free) + '</b><span>sin asignar</span>' : pl.income > 0 ? '<b class="mono" style="color:' + EXPENSE + ';">' + fmtMoney(-pl.free) + '</b><span>de más</span>' : '<span>Ponga su ingreso</span>') + '</div></div>';
+  html += '<div style="flex:1;min-width:0;">';
+  [['gastos', 'bolt'], ['ahorro', 'piggy'], ['deudas', 'card']].forEach(function (b) {
+    html += '<div class="between" style="padding:7px 0;"><span class="row" style="gap:8px;min-width:0;"><span style="width:10px;height:10px;border-radius:50%;background:' + col[b[0]] + ';flex-shrink:0;"></span><span class="truncate" style="font-weight:600;font-size:13px;">' + QB_NAMES[b[0]] + '</span></span><b class="mono" style="font-size:14px;">' + pct(pl[b[0]]) + '</b></div>';
+  });
+  html += '</div></div></div>';
+
+  // Cajitas
+  html += '<div class="grid-2">';
+  [['gastos', 'bolt', 'Usado'], ['ahorro', 'piggy', 'Colocado'], ['deudas', 'card', 'Pagado']].forEach(function (b, i) {
+    var f = b[0], plan = pl[f], real = pl.real[f], over = real > plan + 0.005;
+    html += '<button class="card qbox" style="animation-delay:' + (i * 0.05) + 's;" onclick="openQBucket(\'' + f + '\')">';
+    html += '<div class="between"><span class="label">' + (f === 'ahorro' ? 'Ahorro' : QB_NAMES[f]) + '</span><span style="color:' + col[f] + ';">' + icon(b[1], 16) + '</span></div>';
+    html += '<p class="mono" style="font-size:22px;font-weight:800;margin:6px 0 8px;">' + fmtMoney(plan) + '</p>';
+    html += '<div class="progress" style="height:6px;"><div class="progress-fill" style="width:' + (plan > 0 ? Math.min(100, real / plan * 100) : (real > 0 ? 100 : 0)) + '%;background:' + (over && f === 'gastos' ? EXPENSE : col[f]) + ';"></div></div>';
+    html += '<p class="small" style="margin:6px 0 0;color:' + (over && f === 'gastos' ? EXPENSE : 'var(--muted)') + ';">' + b[2] + ' ' + fmtMoney(real) + '</p>';
+    html += (pl.set[f] != null ? '<span class="pill" style="margin-top:8px;background:var(--card2);color:var(--muted);">Usted lo puso</span>' : '<span class="pill" style="margin-top:8px;background:var(--card2);color:var(--muted);">Automático</span>');
+    html += '</button>';
+  });
+  var leftG = r2(pl.gastos - pl.real.gastos);
+  html += '<div class="card qbox" style="background:var(--card2);animation-delay:.15s;"><span class="label">Le quedan para gastos</span><p class="mono" style="font-size:22px;font-weight:800;margin:6px 0 4px;color:' + (leftG >= 0 ? INCOME : EXPENSE) + ';">' + fmtMoney(leftG) + '</p><p class="muted small" style="margin:0;">' + (leftG >= 0 ? 'De lo que planeó gastar' : 'Se pasó de lo planeado') + '</p></div>';
+  html += '</div>';
+
+  // Mensaje
+  html += '<div class="plan-msg">';
+  if (pl.income <= 0) html += '<p>Ponga cuánto espera recibir y el plan reparte su dinero en gastos, ahorro y deudas.</p>';
+  else if (allSet) html += '<p>Ya repartió todo su ingreso. Si quiere cambiar algo, toque una cajita y ajuste el monto.</p>';
+  else if (pl.free > 0) html += '<p>Le quedan ' + fmtMoney(pl.free) + ' sin asignar. ¿A dónde los manda?</p><div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;"><button class="chip" onclick="qMoveFree(\'ahorro\')">A ahorro</button><button class="chip" onclick="qMoveFree(\'deudas\')">A deudas</button><button class="chip" onclick="qMoveFree(\'gastos\')">A gastos</button></div>';
+  else html += '<p>Su plan pasa su ingreso por ' + fmtMoney(-pl.free) + '. Baje gastos o ajuste el ahorro para que cuadre.</p>';
+  html += '</div>';
+
+  // Deudas de la quincena
+  if (pl.items.length) {
+    html += '<div class="card"><div class="between"><span class="label">Pagos de esta quincena</span><span class="mono small">' + fmtMoney(pl.items.reduce(function (s, x) { return s + (x.done ? 0 : x.amount); }, 0)) + ' pendiente</span></div>';
+    pl.items.forEach(function (x) {
+      html += '<div class="between" style="padding:11px 0;border-top:1px solid var(--line);gap:10px;"><div style="min-width:0;"><p class="truncate" style="margin:0 0 2px;font-weight:700;">' + escapeHtml(x.d.name) + '</p><p class="small" style="margin:0;color:' + (x.overdue ? EXPENSE : 'var(--muted)') + ';">' + (x.done ? 'Pagado' : (x.overdue ? 'Venció el ' : 'Vence el ') + dayLabelOf(x.due)) + '</p></div>';
+      html += '<div class="row" style="gap:10px;flex-shrink:0;"><span class="mono" style="font-weight:800;' + (x.done ? 'text-decoration:line-through;opacity:.55;' : '') + '">' + fmtMoney(x.done ? (x.paid || x.amount) : x.amount) + '</span>' + (x.done || !isCur ? '' : '<button class="chip" style="color:' + T.onAccent + ';background:' + GOLD + ';border-color:' + GOLD + ';" onclick="openPay(\'' + x.d.id + '\')">Pagar</button>') + '</div></div>';
+    });
+    html += '</div>';
+  }
+  if (pl.sug.ahorro > 0 || provList().length) html += '<button class="card row" style="width:100%;gap:12px;font:inherit;color:inherit;text-align:left;cursor:pointer;" onclick="setTab(\'ahorro\')"><span style="color:' + col.ahorro + ';">' + icon('piggy', 20) + '</span><span style="flex:1;"><b>Su plan de ahorro</b><br><span class="muted small">' + (pl.sug.ahorro > 0 ? 'Le toca ' + fmtMoney(pl.sug.ahorro) + ' esta quincena' : 'Empieza en ' + ymLabel(savPlan().start)) + '</span></span>' + icon('chevRight', 16) + '</button>';
+  html += '</div>';
+  return html;
+}
+function qbucketSheetHTML() {
+  var x = state.qbDraft; if (!x) return '';
+  var pl = qPlan(x.key), f = x.field, body = '';
+  body += '<p style="font-size:18px;font-weight:800;margin:0 0 2px;">' + QB_NAMES[f] + '</p><p class="muted small" style="margin:0 0 12px;">' + qLabel(x.key) + '</p>';
+  body += '<div class="card" id="qbBox" style="text-align:center;padding:18px 14px;margin-bottom:12px;"><div class="row" style="justify-content:center;gap:4px;"><span class="mono" style="font-size:28px;color:var(--muted);">$</span><input id="qbInput" class="amount-input mono" type="number" inputmode="decimal" placeholder="0.00" value="' + escapeHtml(x.amount) + '" oninput="setQB(this.value)"></div></div>';
+  var chips = [];
+  if (f === 'income') {
+    if (pl.avg > 0) chips.push(['Promedio de sus quincenas', pl.avg]);
+    if (pl.real.income > 0) chips.push(['Lo que ya entró', pl.real.income]);
+  } else {
+    chips.push(['Cálculo automático', pl.sug[f]]);
+    if (f === 'gastos' && pl.income > 0) chips.push(['Todo lo que sobra', r2(Math.max(0, pl.income - pl.ahorro - pl.deudas))]);
+  }
+  if (chips.length) { body += '<div class="chips" style="margin-bottom:12px;">'; chips.forEach(function (c) { body += '<button class="chip" onclick="pickQB(' + c[1] + ')">' + c[0] + ': ' + fmtMoney(c[1]) + '</button>'; }); body += '</div>'; }
+  var expl = { income: 'Como sus ingresos cambian, ponga lo que espera recibir en esta quincena.', gastos: 'Lo que piensa gastar en comida, transporte, servicios y lo del día a día.', ahorro: 'Su aporte a Multimoney y provisiones. El cálculo automático sale de su plan de ahorro.', deudas: 'Las cuotas y tarjetas que vencen en esta quincena. El cálculo automático las suma.' };
+  body += '<p class="muted small" style="margin:0 0 14px;line-height:1.45;">' + expl[f] + '</p>';
+  body += '<button class="btn btn-block btn-pill" onclick="saveQB(false)">Guardar</button>';
+  if (pl.set[f] != null) body += '<button class="btn btn-block btn-ghost" style="margin-top:8px;" onclick="saveQB(true)">Usar el cálculo automático</button>';
+  return body;
+}
+
+/* ---- Pestaña Movimientos ---- */
+function setMovFilter(f) { state.movFilter = f; render(); }
+function renderMovimientos() {
+  var year = state.resYear, month = state.resMonth, key = monthKey(year, month);
+  var monthTx = state.transactions.filter(function (t) { var ym = getYM(t.date); return ym.year === year && ym.month === month; });
+  var ing = sumBy(monthTx.filter(function (t) { return t.type === 'ingreso'; }));
+  var sav = savingsFlow(year + '-' + pad2(month) + '-01', year + '-' + pad2(month) + '-31');
+  var usado = cashOut(monthTx) + sav;
+  var html = '<div class="space-y">';
+  html += '<div class="between"><button class="icon-btn" onclick="goMonth(-1)" aria-label="Mes anterior">' + icon('chevLeft', 18) + '</button>';
+  html += '<h2 class="font-display" style="margin:0;font-size:18px;">' + MESES[month - 1] + ' ' + year + '</h2>';
+  html += '<button class="icon-btn" onclick="goMonth(1)" aria-label="Mes siguiente">' + icon('chevRight', 18) + '</button></div>';
+  html += threeNumsHTML(ing, usado, ing - usado, 'mv' + key);
+  var cred = creditOut(monthTx);
+  if (cred > 0 || sav !== 0) html += '<p class="muted small" style="margin:8px 4px 0;">' + (sav !== 0 ? (sav > 0 ? 'Usado incluye ' + fmtMoney(sav) + ' que colocó en ahorro. ' : 'Sacó ' + fmtMoney(-sav) + ' del ahorro. ') : '') + (cred > 0 ? 'Con tarjeta de crédito: ' + fmtMoney(cred) + ', no baja su disponible.' : '') + '</p>';
+  var f = state.movFilter || 'todos';
+  html += '<div class="chips">';
+  [['todos', 'Todos'], ['gasto', 'Gastos'], ['ingreso', 'Ingresos'], ['tarjeta', 'Con tarjeta']].forEach(function (c) { html += '<button class="chip' + (f === c[0] ? ' on' : '') + '" onclick="setMovFilter(\'' + c[0] + '\')">' + c[1] + '</button>'; });
+  html += '</div>';
+  var list = monthTx.filter(function (t) { return f === 'todos' ? true : f === 'tarjeta' ? isCredit(t) : t.type === f; });
+  var sorted = list.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  var q1s = sorted.filter(function (t) { return getQuincena(t.date) === 1; });
+  var q2s = sorted.filter(function (t) { return getQuincena(t.date) === 2; });
+  html += '<div class="card"><div class="between"><span class="label">' + list.length + (list.length === 1 ? ' movimiento' : ' movimientos') + '</span><span class="muted small">Toque uno para editar o borrar</span></div>';
+  if (!list.length) html += emptyState('receipt', monthTx.length ? 'No hay movimientos con ese filtro.' : 'No hay movimientos este mes todavía.');
+  else {
+    if (q2s.length) html += '<p class="q-title">Quincena 2 · ' + fmtMoney(sumBy(q2s.filter(function (t) { return t.type === 'gasto'; }))) + ' en gastos</p>' + q2s.map(txRowHTML).join('');
+    if (q1s.length) html += '<p class="q-title">Quincena 1 · ' + fmtMoney(sumBy(q1s.filter(function (t) { return t.type === 'gasto'; }))) + ' en gastos</p>' + q1s.map(txRowHTML).join('');
+  }
+  html += '</div></div>';
+  return html;
+}
+
+/* ---- Pestaña Panel ---- */
+var PANEL_SUBS = ['deudas', 'resumen', 'ahorro', 'puntaje'];
+function renderPanel() {
+  var now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
+  var owed = state.debts.filter(function (d) { return d.type === 'deuda' || d.type === 'tarjeta'; }).reduce(function (s, d) { return s + owedOf(d); }, 0);
+  var alerts = dueSoon().length;
+  var monthTx = txInRange(y, m, 1, 31);
+  var bal = sumBy(monthTx.filter(function (t) { return t.type === 'ingreso'; })) - cashOut(monthTx) - savingsFlow(y + '-' + pad2(m) + '-01', y + '-' + pad2(m) + '-31');
+  var sn = scoreNow();
+  var tile = function (tab, bg, ink, ic, title, val, sub, i) {
+    return '<button class="tile ptile" style="background:var(--' + bg + ');color:var(--' + ink + ');animation-delay:' + (i * 0.05) + 's;" onclick="setTab(\'' + tab + '\')"><div class="between"><span class="t">' + title + '</span>' + icon(ic, 18) + '</div><span class="v">' + val + '</span><span style="font-size:12px;font-weight:600;opacity:.85;">' + sub + '</span></button>';
+  };
+  var html = '<div class="space-y"><div class="grid-2">';
+  html += tile('deudas', 'blue', 'blue-ink', 'landmark', 'Deudas', fmtMoney(owed), alerts ? (alerts === 1 ? 'Un pago vence pronto' : alerts + ' pagos vencen pronto') : 'Lo que debe en total', 0);
+  html += tile('ahorro', 'peach', 'peach-ink', 'piggy', 'Ahorro', fmtMoney(savedTotal()), provList().length ? (planDueInfo().amount > 0 ? 'Le toca ' + fmtMoney(planDueInfo().amount) : 'Al día con su plan') : 'Arme su plan', 1);
+  html += tile('resumen', 'hero', 'hero-ink', 'bars', 'Resumen', fmtMoney(bal), 'Le queda este mes · gráficas', 2);
+  html += tile('puntaje', 'yellow', 'text', 'target', 'Puntaje', sn.cur ? String(sn.cur.score) : '—', sn.cur ? diffText(sn) : 'Sin datos todavía', 3);
+  html += '</div>';
+  html += '<button class="card row" style="width:100%;gap:12px;font:inherit;color:inherit;text-align:left;cursor:pointer;" onclick="openSheet(\'menu\')"><span style="color:var(--muted);">' + icon('more', 20) + '</span><span style="flex:1;"><b>Colores, copia y nube</b><br><span class="muted small">Cambiar colores, guardar o abrir una copia</span></span>' + icon('chevRight', 16) + '</button>';
+  html += '</div>';
+  return html;
+}
+
 /* ================= Header + master render ================= */
 function headerHTML() {
   var html = (window.MONEYNES_DEMO ? '<div class="demo-banner">Vista previa con datos de ejemplo. No toca sus datos.</div>' : '');
-  var titles = { inicio: '', deudas: 'Deudas', resumen: 'Resumen', ahorro: 'Ahorro' };
+  var titles = { inicio: '', movimientos: 'Movimientos', plan: 'Plan', panel: 'Panel', deudas: 'Deudas', resumen: 'Resumen', ahorro: 'Ahorro', puntaje: 'Puntaje' };
   html += '<header class="header" style="border-bottom:none;"><div class="header-inner">';
   html += '<img src="icon-192.png" alt="" width="34" height="34" style="border-radius:10px;flex-shrink:0;">';
   html += '<div style="flex:1;"><p class="app-title" style="font-weight:800;">MoneyNes</p></div>';
   html += '<button class="icon-btn" style="border-radius:50%;" onclick="openSheet(\'menu\')" aria-label="Menú">' + icon('more', 18) + '</button>';
   html += '</div></header>';
   var t = titles[state.tab];
-  if (t) html += '<div style="max-width:640px;margin:0 auto;padding:4px 16px 0;"><h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;">' + t + '</h1></div>';
+  if (t) html += '<div style="max-width:640px;margin:0 auto;padding:4px 16px 0;">' + (PANEL_SUBS.indexOf(state.tab) >= 0 ? '<button class="back-btn" onclick="setTab(\'panel\')">' + icon('chevLeft', 16) + ' Panel</button>' : '') + '<h1 style="margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;">' + t + '</h1></div>';
   return html;
 }
 
 function bottomNavHTML() {
   var alerts = dueSoon().length;
   var btn = function (id, label, ic) {
-    var badge = (id === 'deudas' && alerts) ? '<span style="position:absolute;top:0;left:calc(50% + 4px);background:' + EXPENSE + ';color:#fff;border-radius:999px;font-size:10px;font-weight:800;min-width:17px;height:17px;line-height:17px;padding:0 4px;">' + alerts + '</span>' : '';
-    return '<button class="nav-btn' + (state.tab === id ? ' active' : '') + '" style="position:relative;" onclick="setTab(\'' + id + '\')">' + icon(ic, 20) + '<span>' + label + '</span>' + badge + '</button>';
+    var badge = (id === 'panel' && alerts) ? '<span style="position:absolute;top:0;left:calc(50% + 4px);background:' + EXPENSE + ';color:#fff;border-radius:999px;font-size:10px;font-weight:800;min-width:17px;height:17px;line-height:17px;padding:0 4px;">' + alerts + '</span>' : '';
+    var on = state.tab === id || (id === 'panel' && PANEL_SUBS.indexOf(state.tab) >= 0);
+    return '<button class="nav-btn' + (on ? ' active' : '') + '" style="position:relative;" onclick="setTab(\'' + id + '\')">' + icon(ic, 20) + '<span>' + label + '</span>' + badge + '</button>';
   };
   var html = '<div class="bottom-nav-wrap"><nav class="nav">';
-  html += btn('inicio', 'Inicio', 'home') + btn('deudas', 'Deudas', 'landmark');
+  html += btn('inicio', 'Inicio', 'home') + btn('movimientos', 'Movimientos', 'list');
   html += '<button class="nav-plus" onclick="openAdd()" aria-label="Agregar gasto o ingreso">' + icon('plus', 26) + '</button>';
-  html += btn('resumen', 'Resumen', 'bars') + btn('ahorro', 'Ahorro', 'piggy');
+  html += btn('plan', 'Plan', 'flag') + btn('panel', 'Panel', 'grid');
   html += '</nav></div>';
   return html;
 }
@@ -2480,6 +2985,10 @@ function pageHTML() {
   if (state.tab === 'graficas') return renderResumen();
   if (state.tab === 'deudas') return renderDeudas();
   if (state.tab === 'ahorro') return renderAhorro();
+  if (state.tab === 'movimientos') return renderMovimientos();
+  if (state.tab === 'plan') return renderPlan();
+  if (state.tab === 'panel') return renderPanel();
+  if (state.tab === 'puntaje') return renderPuntaje();
   return '';
 }
 
