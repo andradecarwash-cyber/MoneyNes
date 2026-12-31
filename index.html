@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-30-patrimonio">
+<meta name="moneynes-version" content="2026-12-31-puntaje-arriba">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -200,6 +200,8 @@
   .rcpt-row { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; color: inherit; font: inherit; padding: 6px 0; cursor: pointer; }
   .rcpt-row .cat, .rcpt-row > span:first-child { flex-shrink: 0; }
   .streak { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: var(--card); color: var(--muted); border-radius: 999px; padding: 7px 11px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+  .score-pill { gap: 5px; }
+  .score-pill b { font-weight: 800; }
   .streak.on { color: #E0662B; border-color: #E0662B55; background: #E0662B14; }
   .freq { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; max-width: 180px; font: inherit; color: inherit; cursor: pointer; }
   .nw-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: none; border-bottom: 1px solid var(--line); color: inherit; font: inherit; padding: 12px 0; cursor: pointer; }
@@ -1688,7 +1690,6 @@ function renderInicio() {
   if (savOut !== 0) notes.push(savOut > 0 ? 'Usado incluye ' + fmtMoney(savOut) + ' que colocó en ahorro.' : 'Sacó ' + fmtMoney(-savOut) + ' del ahorro.');
   if (gasCredit > 0) notes.push('Con tarjeta de crédito: ' + fmtMoney(gasCredit) + '. No baja su disponible.');
   if (notes.length) html += '<p class="muted small" style="margin-top:8px;margin-left:4px;margin-right:4px;line-height:1.45;">' + notes.join(' ') + '</p>';
-  html += scoreMiniHTML();
   html += arrancaHTML();
   var arrIds = arrListShown(qk) ? arrancaItems(qk).filter(function (it) { return it.group === 'Deudas' && !it.ignored && !it.done; }).map(function (it) { return it.key.slice(4); }) : [];
 
@@ -3190,6 +3191,11 @@ function streakTap() {
   showToast(s.n ? 'Lleva ' + s.n + (s.n === 1 ? ' día' : ' días') + ' seguidos anotando.' + (s.today ? '' : ' Anote algo hoy para no perder la racha.') : 'Anote un gasto o ingreso hoy para empezar su racha.');
   render();
 }
+function scorePillHTML() {
+  var sn = scoreNow(); if (!sn.cur) return '';
+  var s = sn.cur.score, c = scoreColor(s);
+  return '<button class="streak score-pill" style="color:' + c + ';border-color:' + c + '55;background:' + c + '14;" onclick="setTab(\'puntaje\')" aria-label="Su puntaje es ' + s + '">' + icon('target', 16) + '<b>' + s + '</b></button>';
+}
 function streakHTML() {
   var s = streakInfo();
   return '<button class="streak' + (s.n && s.today ? ' on' : '') + '" onclick="streakTap()" aria-label="Racha de ' + s.n + ' días">' + icon('flame', 16) + '<span>' + s.n + '</span></button>';
@@ -3239,7 +3245,7 @@ function headerHTML() {
   var titles = { inicio: '', movimientos: 'Movimientos', plan: 'Plan', panel: 'Panel', deudas: 'Deudas', resumen: 'Resumen', ahorro: 'Ahorro', puntaje: 'Puntaje', patrimonio: 'Patrimonio' };
   html += '<header class="header" style="border-bottom:none;"><div class="header-inner">';
   html += '<img src="icon-192.png" alt="" width="34" height="34" style="border-radius:10px;flex-shrink:0;">';
-  html += '<div style="flex:1;"><p class="app-title" style="font-weight:800;">MoneyNes</p></div>' + streakHTML();
+  html += '<div style="flex:1;"><p class="app-title" style="font-weight:800;">MoneyNes</p></div>' + scorePillHTML() + streakHTML();
   html += '<button class="icon-btn" style="border-radius:50%;" onclick="openSheet(\'menu\')" aria-label="Menú">' + icon('more', 18) + '</button>';
   html += '</div></header>';
   var t = titles[state.tab];
