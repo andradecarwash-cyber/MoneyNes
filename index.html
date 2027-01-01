@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="moneynes-version" content="2026-12-31-puntaje-arriba">
+<meta name="moneynes-version" content="2027-01-01-cuotas-en-saldo">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>MoneyNes — Control de gastos e ingresos</title>
 <link rel="manifest" href="manifest.json" />
@@ -208,6 +208,8 @@
   .nw-row:last-of-type { border-bottom: none; }
   .nw-line { stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: drawline 1.1s ease-out forwards; }
   @keyframes drawline { to { stroke-dashoffset: 0; } }
+  .inc-box { display: flex; gap: 10px; align-items: flex-start; background: var(--card2); border-radius: 14px; padding: 12px; margin: 0 0 12px; cursor: pointer; }
+  .inc-box input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--gold); }
   @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
 </style>
 </head>
@@ -698,6 +700,7 @@ function startEditDebt(id) {
   var d = state.debts.filter(function (x) { return x.id === id; })[0];
   if (!d) return;
   state.debtForm = { type: d.type || 'deuda', name: d.name, amount: d.amount ? String(d.amount) : '', balance: d.balance != null ? String(d.balance) : '', day: d.day ? String(d.day) : '', dueDate: d.dueDate || '', notes: d.notes || '', limit: d.limit ? String(d.limit) : '', skin: d.skin || '', photo: null, cuotas: JSON.parse(JSON.stringify(d.cuotas || [])), extras: JSON.parse(JSON.stringify(d.extras || [])), editId: d.id }; state.cuotaDraft = null; state.extraDraft = null;
+  state.debtForm.cuotasIncluded = !!d.cuotasIncluded;
   state.showDebtForm = true; state.sheet = null;
   render(); window.scrollTo(0, 0);
 }
@@ -714,7 +717,7 @@ function submitDebt() {
     day: isCard ? (df.dueDate ? parseInt(df.dueDate.split('-')[2], 10) : null) : (df.day ? parseInt(df.day, 10) : null),
     notes: (df.notes || '').trim()
   };
-  if (isCard) { data.dueDate = df.dueDate; var lm = parseFloat(df.limit); data.limit = lm > 0 ? lm : null; data.skin = df.skin || ''; data.cuotas = (df.cuotas || []).map(function (c) { return { id: c.id, name: c.name, monthly: Number(c.monthly), total: Number(c.total), paid: Number(c.paid), lastPaid: c.lastPaid || '' }; }); data.extras = (df.extras || []).map(function (e) { return { id: e.id, name: e.name, monthly: Number(e.monthly), insurance: Number(e.insurance || 0), day: Number(e.day), total: Number(e.total), paid: Number(e.paid), capital: Number(e.capital || 0), lastPaid: e.lastPaid || '' }; }); }
+  if (isCard) { data.dueDate = df.dueDate; data.cuotasIncluded = !!df.cuotasIncluded; var lm = parseFloat(df.limit); data.limit = lm > 0 ? lm : null; data.skin = df.skin || ''; data.cuotas = (df.cuotas || []).map(function (c) { return { id: c.id, name: c.name, monthly: Number(c.monthly), total: Number(c.total), paid: Number(c.paid), lastPaid: c.lastPaid || '' }; }); data.extras = (df.extras || []).map(function (e) { return { id: e.id, name: e.name, monthly: Number(e.monthly), insurance: Number(e.insurance || 0), day: Number(e.day), total: Number(e.total), paid: Number(e.paid), capital: Number(e.capital || 0), lastPaid: e.lastPaid || '' }; }); }
   var photoId = df.editId || null;
   if (df.editId) {
     state.debts.forEach(function (d) { if (d.id === df.editId) { for (var k in data) d[k] = data[k]; } });
@@ -786,12 +789,13 @@ function submitPay() {
     description: 'Pago ' + d.name, date: todayISO(), debtId: d.id, balanceBefore: before
   };
   var marks = [];
-  if (d.type === 'tarjeta' && (cuotasOf(d).length || extrasOf(d).length)) {
+  if (d.type === 'tarjeta' && !incInBal(d) && (cuotasOf(d).length || extrasOf(d).length)) {
     var extra = r2(amt - Math.max(0, Number(d.balance) || 0));
     if (extra > 0) { var usedC = applyToCuotas(d, extra, marks); if (usedC > 0) { tx.cuotaApplied = usedC; tx.cuotaMarks = marks; } }
   }
   state.transactions.push(tx);
   if (hasBalance(d) && d.balance != null) d.balance = Math.max(0, Math.round((d.balance - (amt - (tx.cuotaApplied || 0))) * 100) / 100);
+  if (incInBal(d) && d.balance <= 0) { var incMarks = []; applyToCuotas(d, 1e9, incMarks); if (incMarks.length) tx.cuotaMarks = incMarks; }
   var pc = state.payForm.method === 'tarjeta' && state.payForm.cardId !== d.id ? cardById(state.payForm.cardId) : null;
   var ch = null;
   if (pc) { tx.cardId = pc.id; ch = chargeCard(pc.id, amt); rememberCard(pc.id); }
@@ -831,8 +835,9 @@ function extraNextCharge(e) { var dt = extraChargeDate(e); var y = dt.getFullYea
 function extraPending(e) { return e.paid < e.total && e.lastPaid !== extraChargeMonth(e); }
 function extrasMonth(d) { return extrasOf(d).reduce(function (s, e) { return s + (extraPending(e) ? extraCharge(e) : 0); }, 0); }
 function extrasCapital(d) { return extrasOf(d).reduce(function (s, e) { return s + (e.paid < e.total ? Number(e.capital || 0) : 0); }, 0); }
-function usedOf(d) { return (d.balance > 0 ? Number(d.balance) : 0) + cuotasLeft(d) + extrasMonth(d); }
-function owedOf(d) { return (d.balance > 0 ? Number(d.balance) : 0) + cuotasLeft(d) + extrasCapital(d); }
+function incInBal(d) { return !!(d && d.type === 'tarjeta' && d.cuotasIncluded); }
+function usedOf(d) { return (d.balance > 0 ? Number(d.balance) : 0) + cuotasLeft(d) - (incInBal(d) ? cuotasMonth(d) : 0) + (incInBal(d) ? 0 : extrasMonth(d)); }
+function owedOf(d) { return (d.balance > 0 ? Number(d.balance) : 0) + cuotasLeft(d) - (incInBal(d) ? cuotasMonth(d) : 0) + extrasCapital(d); }
 function markExtra(debtId, extraId) {
   var d = state.debts.filter(function (x) { return x.id === debtId; })[0];
   if (!d) return;
@@ -1537,7 +1542,7 @@ function nextDueInfo(d) {
   if (d.type === 'tarjeta') {
     if (!d.dueDate) return null;
     var cd = new Date(d.dueDate + 'T00:00:00');
-    var cleared = d.balance != null && d.balance <= 0 && cuotasMonth(d) <= 0 && extrasMonth(d) <= 0;
+    var cleared = d.balance != null && d.balance <= 0 && (incInBal(d) || (cuotasMonth(d) <= 0 && extrasMonth(d) <= 0));
     return { due: cd, days: Math.round((cd - today) / 86400000), paid: cleared, card: true };
   }
   if (!d.day) return null;
@@ -1565,7 +1570,7 @@ function dueTextHTML(info) {
 }
 var ALERT_DAYS = 5;
 function isoOf(dt) { return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()); }
-function toPay(d) { return d.type === 'tarjeta' ? r2((d.balance > 0 ? Number(d.balance) : 0) + cuotasMonth(d) + extrasMonth(d)) : d.amount; }
+function toPay(d) { return d.type === 'tarjeta' ? r2((d.balance > 0 ? Number(d.balance) : 0) + (incInBal(d) ? 0 : cuotasMonth(d) + extrasMonth(d))) : d.amount; }
 function dueSoon() {
   return upcomingDebts().filter(function (x) { return x.info && !x.info.paid && x.info.days <= ALERT_DAYS; });
 }
@@ -2018,6 +2023,7 @@ function debtFormHTML() {
     html += '<p class="muted small" style="margin:0 0 12px;line-height:1.5;">Use solo el frente y tape el número antes de tomarla. Nunca suba el reverso, que tiene el código. La app además vuelve borrosa la parte de abajo, y la foto se queda solo en este teléfono.</p>';
     html += cuotasFormHTML(df);
     html += extrasFormHTML(df);
+    html += '<label class="inc-box"><input type="checkbox"' + (df.cuotasIncluded ? ' checked' : '') + ' onchange="state.debtForm.cuotasIncluded=this.checked;render()"><span><b>El saldo ya trae las cuotas del mes</b><br><span class="muted small">Márquelo si pone el pago de contado del estado de cuenta. Así no se suman las cuotas otra vez: lo que falta de ellas queda para los próximos cortes.</span></span></label>';
     html += '<p class="muted small" style="margin:-2px 0 10px;">Le aviso en el Resumen cuando falten ' + ALERT_DAYS + ' días o menos.</p>';
   } else {
   html += '<div class="grid-2" style="margin-bottom:10px;">';
@@ -2433,7 +2439,7 @@ function sheetHTML() {
     if (!d) return '';
     body += '<p style="font-size:18px;font-weight:700;margin:0 0 2px;text-align:center;">' + escapeHtml(d.name) + '</p>';
     body += '<p class="muted" style="text-align:center;margin:0 0 14px;">' + (d.type === 'tarjeta'
-      ? ('Debe ' + fmtMoney(owedOf(d)) + (d.dueDate ? ' · vence el ' + dayLabelOf(d.dueDate) : '') + (cuotasOf(d).length || extrasOf(d).length ? '<br>Este mes le toca ' + fmtMoney(toPay(d)) + (cuotasMonth(d) + extrasMonth(d) > 0 && d.balance > 0 ? ' (saldo ' + fmtMoney(d.balance) + ' + cuotas ' + fmtMoney(cuotasMonth(d) + extrasMonth(d)) + ')' : '') : ''))
+      ? ('Debe ' + fmtMoney(owedOf(d)) + (d.dueDate ? ' · vence el ' + dayLabelOf(d.dueDate) : '') + (cuotasOf(d).length || extrasOf(d).length ? '<br>Este mes le toca ' + fmtMoney(toPay(d)) + (!incInBal(d) && cuotasMonth(d) + extrasMonth(d) > 0 && d.balance > 0 ? ' (saldo ' + fmtMoney(d.balance) + ' + cuotas ' + fmtMoney(cuotasMonth(d) + extrasMonth(d)) + ')' : '') : ''))
       : (fmtMoney(d.amount) + ' al mes' + (d.day ? ' · día ' + d.day : '') + (d.balance > 0 ? ' · debe ' + fmtMoney(d.balance) : ''))) + '</p>';
     body += cuotasSheetHTML(d);
     body += extrasSheetHTML(d);
